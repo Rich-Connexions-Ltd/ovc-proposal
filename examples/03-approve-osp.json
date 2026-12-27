@@ -1,0 +1,11 @@
+{
+  "role": "osp",
+  "party": "https://platform.example",
+  "numbers": [
+    "+442079460101"
+  ],
+  "names": [
+    "Example Trading"
+  ],
+  "expiresAt": "2027-06-01T00:00:00Z"
+}

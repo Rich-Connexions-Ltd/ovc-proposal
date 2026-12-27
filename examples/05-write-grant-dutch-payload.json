@@ -1,0 +1,13 @@
+{
+  "iss": "https://platform.example",
+  "sub": "EUID:GBCH.01234567",
+  "aud": "https://accounts.rcnx.example",
+  "va": "https://polder.example",
+  "numbers": [
+    "+31200000101"
+  ],
+  "jurisdiction": "NL",
+  "iat": 1803895200,
+  "exp": 1805104800,
+  "jti": "a4b27596-b848-4863-bfe5-8f4849d1fa65"
+}

@@ -1,0 +1,34 @@
+openapi: 3.1.0
+info:
+  title: OVC Currency Statement
+  version: 0.2.0
+  summary: The fields of the statement a VCE-O signs with every announcement.
+  description: |
+    Draft 0.2, 24 December 2026. Draft 0.2 adds the OSP that asked for the call and the approval it asked under. The VCE-O and VCE-T API proposals ask for this statement (`currencyStatement`) and do
+    not name its fields. This is what the demonstrator uses until the proposals say.
+
+    It is a compact JWS signed with ES256 by a key in the VCE-O's trust registry entry. Its header has `typ` set to
+    `ovc-currency+jwt`, and its payload follows `CurrencyStatement`.
+
+    A VCE-T rejects the announcement if the signature fails, `iss` is not the VCE-O that is calling, `passport` is not
+    the digest of the PASSporT in the same announcement, `digest` differs from the announcement's `digest`, or `iat` is
+    more than 60 seconds old. The VCE-O signs no statement unless calls may show the business's name at that moment, so the
+    statement carries no status.
+
+    **Who asked for the call.** The VCE-O knows the OSP by its certificate on the connection, and says so here in its own name. The OSP signs
+    nothing. Because the statement also covers the PASSporT's digest, it ties that OSP and that approval to this one call. A VCE-T
+    rejects the announcement if either differs from the signed approval that comes with it (`signed-approval.yaml`).
+components:
+  schemas:
+    Digest: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: 'SHA-256, base64url without padding'}
+    CurrencyStatement:
+      type: object
+      additionalProperties: false
+      required: [iss, iat, digest, passport, osp, authorisationId]
+      properties:
+        iss: {type: string, format: uri, description: The VCE-O's identifier}
+        iat: {type: integer}
+        digest: {$ref: '#/components/schemas/Digest', description: The evidence digest the VCE-O holds now}
+        passport: {$ref: '#/components/schemas/Digest', description: Of the compact PASSporT as sent}
+        osp: {type: string, format: uri, description: The OSP that asked for this call}
+        authorisationId: {type: string, format: uuid, description: The approval it asked under}

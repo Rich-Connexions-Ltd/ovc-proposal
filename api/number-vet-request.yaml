@@ -1,0 +1,149 @@
+openapi: 3.1.0
+info:
+  title: OVC Number Vet Request API
+  version: 0.7.0
+  summary: An Onboarding Agent asks a number VA to vet a business's right to use a number.
+  description: |
+    Draft 0.6, 24 December 2026, for the MWC 2027 demonstrator. Draft 0.6 lets the agent repeat a request safely. Draft 0.5 has the VA gather its own evidence, so the request carries no statement by the OSP. Draft 0.4 has the VA and the agent tell each other how a request is going. Draft 0.3 accepts German and Dutch numbers, as draft 0.2 did Irish ones. No number VA has reviewed it.
+    Hosted by the number VA, at `endpoints.api` in its trust registry entry. Called by the Onboarding Agent.
+
+    The request names the business and the number, and carries **the agent's write grant**, which lets this VA, and nobody else, file the
+    resulting Vet in the evidence store (`WriteGrant` in `account-and-evidence-store.yaml`). It carries no evidence. The agent may name the
+    number's provider, to tell the VA where to start. That name proves nothing.
+
+    **What the VA does**
+    - It should refuse a number from a country it is not accredited in. The account service refuses the Vet if it does not.
+    - It checks the grant's signature against the trust registry.
+    - It gathers its own evidence that the business has the right to use the number, outside this API and in its own way. It may look in numbering
+      records, and may ask the OSP or another provider what rights they hold and whether the number is correctly allocated. The evidence has to link
+      the number to this business: a record that shows only which provider holds the number is not enough. A provider that is
+      asked needs no part in these APIs and no entry in the trust registry.
+    - It then files the Vet through `submitNumberVet`, with the grant. The Vet says what kinds of evidence it relied on, and the VA keeps the evidence.
+    - It revokes the Vet when it learns that the number has moved or ceased. A Vet lasts 90 days at most, and a new
+      one needs a new request with a new grant.
+    - If the store refuses, for example because the business's identity has not been vetted yet, the VA reports the
+      request as `refused` with `not-accepted-by-store`. The agent can ask again, with a new grant.
+
+    **How a request is going, in both directions.** The VA sends `numberVetChanged` whenever `getNumberVetRequest` would answer differently, and
+    the agent then reads it. The agent sends `numberVetUpdate` to say that it is working on something or withdraws the request. Each goes to
+    the address in the receiver's trust registry entry, `endpoints.webhooks`, with the version and the name of the webhook added. An agent without that
+    address has to ask. Delivery is as in `vet-request.yaml`.
+
+    A call to the number that asks for a code shows who answers it, not who has the right to use it. It is not enough.
+servers:
+  - url: https://numbers.example/v0.21
+    description: Number VA
+security:
+  - ecosystemParty: []
+paths:
+  /number-vet-requests:
+    post:
+      operationId: requestNumberVet
+      summary: Ask for one number to be vetted
+      description: |
+        An agent that got no answer can send the same request again. The grant's `jti` and the number together name the request: a VA that
+        supports this answers the same agent with the request it already has, as it stands now, and starts nothing. To ask afresh after
+        a refusal or a withdrawal, the agent signs a new grant. Support is optional for the VA. One without it starts a second request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NumberVetRequest'}
+      responses:
+        '202':
+          description: Received, now or before. The result follows
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberVetStatus'}
+        '403': {description: The caller is not an Onboarding Agent in the trust registry}
+        '422': {description: 'The signature on the grant fails, or the grant does not name this business and number'}
+  /number-vet-requests/{requestId}:
+    parameters:
+      - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getNumberVetRequest
+      summary: Read how a request stands
+      responses:
+        '200':
+          description: Its status now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberVetStatus'}
+        '403': {description: The caller did not make this request}
+        '404': {description: No such request}
+webhooks:
+  numberVetChanged:
+    post:
+      summary: Sent to the Onboarding Agent when its request changes
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NumberVetChanged'}
+      responses:
+        '204': {description: Received}
+        '403': {description: The caller is not the VA that has this request}
+        '404': {description: The agent has made no such request to this VA}
+  numberVetUpdate:
+    post:
+      summary: Sent to the VA by the Onboarding Agent, about its own request
+      description: |
+        `working` changes no status. `withdrawn` is final: an open request becomes `withdrawn`, and the VA files nothing for it. One that is
+        already vetted or refused stays as it is, and so does its Vet.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NumberVetUpdate'}
+      responses:
+        '204': {description: 'Received, or ignored because its `sequence` is not higher than the last, or because the request was withdrawn'}
+        '400': {description: Not as defined}
+        '404': {description: The caller has made no such request here}
+components:
+  securitySchemes:
+    ecosystemParty: {type: mutualTLS, description: Certificate matched to the party's entry in the trust registry}
+  schemas:
+    NumberVetRequest:
+      type: object
+      additionalProperties: false
+      required: [apId, legalName, number, grant]
+      properties:
+        apId: {type: string, maxLength: 64, pattern: '^EUID:GBCH\.([0-9]{8}|[A-Z]{2}[0-9]{6})$'}
+        legalName: {type: string, description: To help a person at the VA. The VA relies on `apId`}
+        number: {type: string, pattern: '^(\+44[0-9]{9,10}|\+353[1-9][0-9]{6,8}|\+49[1-9][0-9]{4,10}|\+31[1-9][0-9]{8})$'}
+        provider: {type: string, minLength: 1, maxLength: 64, description: 'The name of the company that provides the number, as the agent understands it. Never a person'}
+        grant: {type: string, description: JWS signed by the Onboarding Agent}
+    NumberVetChanged:
+      type: object
+      required: [requestId]
+      properties:
+        requestId: {type: string, format: uuid}
+    NumberVetUpdate:
+      type: object
+      required: [requestId, status, sequence]
+      description: There is no free text, so that nobody types personal details into it
+      properties:
+        requestId: {type: string, format: uuid}
+        status: {type: string, enum: [working, withdrawn]}
+        expectedAt: {type: string, format: date-time, description: When the agent expects to be ready}
+        sequence: {type: integer, minimum: 1, description: Goes up with each message about this request}
+      if: {properties: {status: {const: withdrawn}}}
+      then: {properties: {expectedAt: false}}
+    NumberVetStatus:
+      type: object
+      required: [requestId, number, status]
+      properties:
+        requestId: {type: string, format: uuid}
+        number: {type: string}
+        status: {type: string, enum: [open, vetted, refused, withdrawn]}
+        expectedAt: {type: string, format: date-time, description: When the VA expects a result. It promises nothing}
+        digest: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$', description: The stored Vet, once vetted}
+        reason: {type: string, enum: [right-not-shown, number-ported, not-accepted-by-store, other]}
+        detail: {type: string}
+      allOf:
+        - if: {properties: {status: {const: vetted}}}
+          then: {required: [digest]}
+        - if: {properties: {status: {const: refused}}}
+          then: {required: [reason]}

@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: OVC Signed Approval
+  version: 0.1.0
+  summary: Shows a VCE-T that a business approved the OSP that a call came from.
+  description: |
+    Draft 0.1, 24 December 2026, for the MWC 2027 demonstrator. The VCE-O and VCE-T API proposals have the AP sign each delegation with
+    its identity key, as a compact JWS. In the demonstrator the business has a passkey, and a passkey cannot make a JWS. This file says
+    what it signs instead, and how the signature reaches the VCE-T.
+
+    **Two signatures, one inside the other**
+    1. **The business signs the terms.** They are `ApprovalTerms`, written once as JSON by the account service. The SHA-256 digest of
+       exactly those bytes, 32 bytes long, is the challenge that the passkey answers when the controlling party approves an OSP.
+    2. **The account service signs whose passkey it was.** A signed approval is a compact JWS signed with ES256 by a key in the
+       account service's trust registry entry. Its header has `typ` set to `ovc-approval+jwt`, and its payload follows `SignedApproval`. It holds
+       the terms, the passkey's answer and its public key. It says that the key belongs to a controlling party of the business in the terms, and
+       which VCE-O the OSP has chosen for this approval.
+
+    The business signs once for each approval. When the OSP changes its VCE-O, or the account service changes its own key, the account
+    service signs again over the same terms and the same answer, and the business is not asked.
+
+    **How it travels.** The account service gives it to the VCE-O it names, in `signedApproval` of the approval in `State`
+    (`account-and-evidence-store.yaml`). The VCE-O sends it unchanged with every announcement, in one field that the VCE-T proposal
+    does not have: `signedApproval` (`AnnouncementField`), beside the fields of `VceCallRequest`. A VCE-T that does not know the field can ignore it. The currency statement of the same
+    announcement names the OSP that asked and the approval (`currency-statement.yaml`).
+
+    **How a VCE-T checks it.** All of this has to hold:
+    1. The JWS verifies with a key of the party in `iss`, and that party is an account service on the trust registry.
+    2. `vceO` is the VCE-O that is calling.
+    3. The passkey's answer is good: `signature` verifies with `publicKey` over `authenticatorData` followed by the SHA-256 digest of
+       `clientDataJSON`. In `clientDataJSON`, `type` is `webauthn.get`, `origin` is the `origin` here, and `challenge` is the digest of the
+       bytes in `terms`. `authenticatorData` begins with the SHA-256 digest of `rpId`, and says that the person was present and verified.
+    4. The terms are for the business that the certificate names, have not ended, and cover the calling number, the name and any logo shown.
+    5. The currency statement names this approval and the OSP in it, and that OSP is accredited in the country of the calling number.
+
+    **What it does not show**
+    - That the approval still stands. If the business ends it, a dishonest VCE-O could go on using it until the certificate
+      ends, 24 hours at most.
+    - That the OSP asked for this call. The VCE-O says so and signs it. A false statement names an OSP whose own records can contradict it later.
+    - That the key is the business's, except on the word of the account service. In a live service the identity VA should confirm it.
+
+    **What it reveals.** A passkey's public key belongs to one person. It names nobody, and is used at this one site. Nothing
+    else about the person is here: no name, address, passkey identifier or user handle.
+components:
+  schemas:
+    Bytes: {type: string, pattern: '^[A-Za-z0-9_-]+$', description: base64url without padding}
+    ApprovalTerms:
+      type: object
+      additionalProperties: false
+      required: [apId, authorisationId, osp, numbers, names, expiresAt, nonce]
+      properties:
+        apId: {type: string, description: The business}
+        authorisationId: {type: string, format: uuid, description: The approval. The OSP gives it as `delegationId` when it asks for a call}
+        osp: {type: string, format: uri, description: The OSP's identifier in the trust registry}
+        numbers: {type: array, minItems: 1, items: {type: string, pattern: '^\+[1-9][0-9]{6,14}$'}}
+        names: {type: array, minItems: 1, items: {type: string}}
+        logo: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$', description: 'The one logo shown with every name. Absent if there is none'}
+        expiresAt: {type: string, format: date-time}
+        nonce: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: '32 random bytes, new for every challenge'}
+    SignedApproval:
+      type: object
+      additionalProperties: false
+      required: [iss, iat, vceO, terms, passkey]
+      properties:
+        iss: {type: string, format: uri, description: The account service's identifier}
+        iat: {type: integer}
+        vceO: {type: string, format: uri, description: The VCE-O that the OSP has chosen for this approval}
+        terms: {$ref: '#/components/schemas/Bytes', description: 'The exact bytes of `ApprovalTerms`. They are carried as bytes so that nobody has to write the JSON again in the same way'}
+        passkey:
+          type: object
+          additionalProperties: false
+          required: [publicKey, rpId, origin, authenticatorData, clientDataJSON, signature]
+          properties:
+            publicKey: {$ref: '#/components/schemas/Bytes', description: 'As a COSE key, the form in which the passkey gave it. ES256, EdDSA or RS256'}
+            rpId: {type: string, description: The site the passkey belongs to}
+            origin: {type: string, format: uri}
+            authenticatorData: {$ref: '#/components/schemas/Bytes'}
+            clientDataJSON: {$ref: '#/components/schemas/Bytes'}
+            signature: {$ref: '#/components/schemas/Bytes'}
+    AnnouncementField:
+      type: object
+      description: What the VCE-O adds to `VceCallRequest`
+      required: [signedApproval]
+      properties:
+        signedApproval: {type: string, description: 'Compact JWS whose payload follows `SignedApproval`, as the account service gave it'}

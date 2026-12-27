@@ -1,0 +1,33 @@
+{
+  "apId": "EUID:GBCH.01234567",
+  "sequence": 7,
+  "stateDigest": "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+  "mayBrand": true,
+  "vets": [
+    {
+      "digest": "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+      "subject": "identity",
+      "va": "https://vetter.example",
+      "status": "current",
+      "expiresAt": "2028-03-01T00:00:00Z",
+      "usable": true
+    }
+  ],
+  "authorisations": [
+    {
+      "role": "osp",
+      "party": "https://platform.example",
+      "numbers": [
+        "+442079460101"
+      ],
+      "names": [
+        "Example Trading"
+      ],
+      "expiresAt": "2027-06-01T00:00:00Z",
+      "authorisationId": "3f8a1c52-6d0e-4b7a-9c41-2e5b7d9f0a13",
+      "status": "active",
+      "vceO": "https://vceo.example",
+      "signedApproval": "eyJhbGciOiJFUzI1NiIs…"
+    }
+  ]
+}

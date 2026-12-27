@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: OVC Call Refusal
+  version: 0.2.0
+  summary: Why a VCE-O refused to sign a call, in a form that the OSP's software can act on.
+  description: |
+    Draft 0.2, 24 December 2026, for the MWC 2027 demonstrator. Draft 0.2 adds `vce-o-not-accredited`. The VCE-O API proposal has `requestCall` answer 403 when a call is outside the
+    approval or the evidence is revoked, and does not say what the answer holds. So an OSP cannot tell a refusal that will pass in a
+    minute from one that will never change. This is what the demonstrator's VCE-Os send until the proposal says.
+
+    The answer is RFC 9457 problem details (`application/problem+json`) with one more member, `code`. `detail` is a sentence for a person and
+    can change. Software reads `code` alone, and treats one it does not know as lasting.
+
+    | `code` | What it means | What the OSP can do |
+    |---|---|---|
+    | `not-approved` | This OSP has no approval in force under this `delegationId` that names this VCE-O. An unknown approval, an ended one and somebody else's all get this answer. So does one whose OSP chose this VCE-O a moment ago, until the VCE-O has been told | Read its approvals (`listOwnApprovals` in `account-and-evidence-store.yaml`), and choose this VCE-O if it has not. If `listOwnApprovals` shows the approval active with this VCE-O, this passes too: ask again |
+    | `not-covered` | The approval does not cover the number, the name or the call reason | Ask the business for a new approval |
+    | `name-needed` | The approval covers several names and the request gives none | Ask again with `brand` |
+    | `company-not-supported` | This VCE-O does not serve companies from the business's country | Choose another VCE-O |
+    | `osp-not-accredited` | The OSP is not accredited now in the number's country | Nothing by itself |
+    | `vet-not-usable` | The Vet of the identity, the number or the name has ended, was revoked or was never filed | Have it vetted |
+    | `vce-o-not-accredited` | This VCE-O is accredited nowhere now, so it gets no new certificate. Until its last one runs out it goes on signing | Choose another VCE-O |
+    | `not-ready` | The VCE-O is waiting for the certificate, the signed approval or a fresh state of the business | Ask again. **This one always passes by itself** |
+
+    When several apply, the VCE-O gives the first in this order, so a caller with no approval learns nothing about the business.
+
+    In every case the call can go ahead without the name. The OSP does not hold a call back to ask again.
+components:
+  schemas:
+    CallRefusal:
+      type: object
+      required: [status, code, detail]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {const: 403}
+        code: {type: string, enum: [not-approved, not-covered, name-needed, company-not-supported, osp-not-accredited, vet-not-usable, vce-o-not-accredited, not-ready]}
+        detail: {type: string, description: For a person}

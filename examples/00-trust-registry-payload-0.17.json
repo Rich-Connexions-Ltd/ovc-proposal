@@ -1,0 +1,699 @@
+{
+  "iat": 1803859200,
+  "exp": 1811635200,
+  "parties": [
+    {
+      "id": "https://platform.example",
+      "name": "Example Phone Platform",
+      "roles": [
+        "onboarding-agent",
+        "osp"
+      ],
+      "certificates": [
+        "-sQzZgsI66vGWf9DyUSOt8zjGf1QYu27caMEkF1yYWo"
+      ],
+      "endpoints": {
+        "webhooks": "https://platform.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "Hhr1PBiL0UAGLawMt0CV8VKB4sDD2y6xpQoQrC0t6ro",
+          "y": "YmSEXbCtddSgPufT7hZC8yt8e_Do0-fBvzoCZYhjId8"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "onboarding-agent",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "osp",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://quayside.example",
+      "name": "Quayside Example Services",
+      "roles": [
+        "onboarding-agent"
+      ],
+      "certificates": [
+        "wHmt7CdiI355_KyhJ_v2YuQS_CzbZda5Clay-16XIto"
+      ],
+      "endpoints": {
+        "webhooks": "https://quayside.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "Ex1Mudce_abjsyYuL3p_mvV9b35pkrcipyCz9XKbV5o",
+          "y": "p68XCB6pqQwDDOVDOU04SHhg6Os48-Ls21m6IjjQvNA"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "onboarding-agent",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://vetter.example",
+      "name": "Example Identity Vetting",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "Gcayeuzwc5IdjdF_1i5C5o6k54hL0t698vSMkeb5n0o"
+      ],
+      "endpoints": {
+        "api": "https://vetter.example/rcsva/v1",
+        "webhooks": "https://vetter.example/ovc/webhooks",
+        "oidcIssuer": "https://vetter.example"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "_MT2yrg6JlOB8E6NFj95ZDE93oB1gKYkogMW9l1ynFw",
+          "y": "E52uws-vk_ygX-Dqeq1-nLvFpcq626lH-hdrhQEXS34"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "identity",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "name",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "logo",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://meadow.example",
+      "name": "Meadow Example Identity",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "6AW6GIcuTsjdWIEH7v8b8b_z0lksTEacZWmOn0e1vRM"
+      ],
+      "endpoints": {
+        "api": "https://meadow.example/rcsva/v1",
+        "webhooks": "https://meadow.example/ovc/webhooks",
+        "oidcIssuer": "https://meadow.example"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "ObfCvv2bsA9NN3VYWyzT9xTjQ2DDcY6UIqajj_cEkU4",
+          "y": "H2teDD3WgydciApEaE-nYHrJE_LhEJ-7s5A27UQ8-dc"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "identity",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "name",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "logo",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://numbers.example",
+      "name": "Example Number Vetting",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "AjUbTSOybQXr2U_DBb2P7cOPvK5nDDkW5pZ_BE2SDZg"
+      ],
+      "endpoints": {
+        "api": "https://numbers.example/v0.1",
+        "webhooks": "https://numbers.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "bN88NFli-kOipzx0c4akjkPmqq9_PRNTvsXK5884OTk",
+          "y": "a1Jm_hW4f6tA1ugL2AX7JLWhJkKTE2G_ZZZY9nkzstM"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://harbour.example",
+      "name": "Harbour Example Telecom",
+      "roles": [
+        "osp"
+      ],
+      "certificates": [
+        "hlgGPBMmSY8TOFSnxFRZe7FNFHrLghwpQIjoyjjInmQ"
+      ],
+      "endpoints": {
+        "webhooks": "https://harbour.example/ovc/webhooks"
+      },
+      "accreditations": [
+        {
+          "subject": "osp",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "osp",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        },
+        {
+          "subject": "osp",
+          "jurisdiction": "DE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Germany Policy Administrator"
+        },
+        {
+          "subject": "osp",
+          "jurisdiction": "NL",
+          "until": "2027-12-31",
+          "grantedBy": "Example Netherlands Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://liffey.example",
+      "name": "Liffey Example Identity",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "gtJcJkQNzdrl4i9t8xTW-wTU0jHCsaIjOIQwhPSQ3ic"
+      ],
+      "endpoints": {
+        "api": "https://liffey.example/rcsva/v1",
+        "webhooks": "https://liffey.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "KNAbKGSAcCtBHR2hKX9GBx23IzfUjugmhVVc7H_214w",
+          "y": "e6Ep9w_PwcqlY7jtnCQJfJLQYZFr3e2W1o7ihr7Akuw"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "identity",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        },
+        {
+          "subject": "name",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        },
+        {
+          "subject": "logo",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://twoislands.example",
+      "name": "Two Islands Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "1FJLcDwx-XHt5JQwxQsIOTFyUUS1sXakui2XfIo5Q3k"
+      ],
+      "endpoints": {
+        "api": "https://twoislands.example/v0.1",
+        "webhooks": "https://twoislands.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "Zhfyx5EAJv7dA9Dtqf0m6eHoHomlNO6ejk3w6keaaDg",
+          "y": "WrHC29FBEYeBWNXfcN18OmukBq-3meZO62__8dMELyc"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "number",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://shannon.example",
+      "name": "Shannon Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "3pI5OYLj4nyhqBYPRzg2G76m5sfGIMe2Ax3gxL9wY4E"
+      ],
+      "endpoints": {
+        "api": "https://shannon.example/v0.1",
+        "webhooks": "https://shannon.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "95ZA4kph9Tvr_rsxRb24aPYJYstrM9g0fYQAN2rSNvQ",
+          "y": "oQqZ9JEI5zCW2AfJNEvTT22AbMGDqEh6lUFxPnY_eYU"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://lapsed.example",
+      "name": "Lapsed Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "h7iwGgUaRJXtUboEpx8kylWhF8HmNYouo1n2e7NJfXU"
+      ],
+      "endpoints": {
+        "api": "https://lapsed.example/v0.1",
+        "webhooks": "https://lapsed.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "J_4_jE16ryRaLKkX4aqtohBxpw-nNCYEH7W93xbK8iI",
+          "y": "OpjHRL7YfBDUpPukQKZZIWLqhRsxVZwjD4Do76O58Mo"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "GB",
+          "until": "2026-11-30",
+          "grantedBy": "Example UK Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://spree.example",
+      "name": "Spree Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "w1aX11kxMGbOHKdcbq7-fGc3oN_Kvoawl6q3wLsTaRM"
+      ],
+      "endpoints": {
+        "api": "https://spree.example/v0.1",
+        "webhooks": "https://spree.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "FMkB7MsCNFx8UZPdN-dx9g8WMn5ltbJDm_688DI87tA",
+          "y": "XgqBCGj0K-Cw5NyMVVr77qVcUkfLYKWz9JqhtTVigYw"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "DE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Germany Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://polder.example",
+      "name": "Polder Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "9iGR7ITOOwFfzFI0yEmCVYlDL7LwsBLMpXBRLDIQ2w0"
+      ],
+      "endpoints": {
+        "api": "https://polder.example/v0.1",
+        "webhooks": "https://polder.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "nbg1kDCgsSkdDZBUv68LLq1mE3wPW7CvYGUgnVlZPE0",
+          "y": "F_VjsjKIlC7nKMGQwuFALlw105F4diEDqyVe1DbANn4"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "NL",
+          "until": "2027-12-31",
+          "grantedBy": "Example Netherlands Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://vceo.example",
+      "name": "Example Call Signing",
+      "roles": [
+        "vce-o"
+      ],
+      "certificates": [
+        "DLaSt-A4m0V_pCWe4GCE0rqislqS0Sjn8115LKikkHA"
+      ],
+      "endpoints": {
+        "api": "https://vceo.example/v0.7",
+        "webhooks": "https://vceo.example/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "Gk2eHB2pAVOEhzCKHGZE181UVUBxMf_t3ZS77tL70Uc",
+          "y": "NETFl_aXPAZBNq97yTKS5SUjP0CwN70E9QcIo8SeH3c"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "vce-o",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "vce-o",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        },
+        {
+          "subject": "vce-o",
+          "jurisdiction": "DE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Germany Policy Administrator"
+        },
+        {
+          "subject": "vce-o",
+          "jurisdiction": "NL",
+          "until": "2027-12-31",
+          "grantedBy": "Example Netherlands Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://beacon.example",
+      "name": "Beacon Example Signing",
+      "roles": [
+        "vce-o"
+      ],
+      "certificates": [
+        "R0VNehOlw7Y5QMuQzAgK2Jd5oIMw5hB_1cKXqWqLuTs"
+      ],
+      "endpoints": {
+        "api": "https://beacon.example/v0.7",
+        "webhooks": "https://beacon.example/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "YFBN_PUXT94sw7ftNjL9mUG6KAYdx970HRK6vOCPJZY",
+          "y": "Vpyn7tgOiFpSaahEUAqIoeCIVCG9IkYuIrVUMH2h9V4"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "vce-o",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "vce-o",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://vcet.example",
+      "name": "Example Call Delivery",
+      "roles": [
+        "vce-t"
+      ],
+      "certificates": [
+        "P50b8SHSFxwih0_hhA7e2nEv_PjKohmqCUBxidNJaNc"
+      ],
+      "endpoints": {
+        "api": "https://vcet.example/v0.7",
+        "webhooks": "https://vcet.example/webhooks"
+      },
+      "foreignVceOs": "accepted"
+    },
+    {
+      "id": "https://lantern.example",
+      "name": "Lantern Example Delivery",
+      "roles": [
+        "vce-t"
+      ],
+      "certificates": [
+        "2E1gCd0dx8X9zVSTtBVVtR2FgtSWJDYWTpuQpTAPjfM"
+      ],
+      "endpoints": {
+        "api": "https://lantern.example/v0.7",
+        "webhooks": "https://lantern.example/webhooks"
+      },
+      "foreignVceOs": "accepted"
+    },
+    {
+      "id": "https://skellig.example",
+      "name": "Skellig Example Delivery",
+      "roles": [
+        "vce-t"
+      ],
+      "certificates": [
+        "TkMxpPMdAq7NzTqtg0cII5X_iWkujuObjsDMUFkVBMI"
+      ],
+      "endpoints": {
+        "api": "https://skellig.example/v0.7",
+        "webhooks": "https://skellig.example/webhooks"
+      },
+      "foreignVceOs": "accepted"
+    },
+    {
+      "id": "https://operator.example",
+      "name": "Example Operator",
+      "roles": [
+        "operator"
+      ],
+      "certificates": [],
+      "network": {
+        "vceTs": [
+          "https://vcet.example",
+          "https://lantern.example"
+        ]
+      }
+    },
+    {
+      "id": "https://moorland.example",
+      "name": "Moorland Example Mobile",
+      "roles": [
+        "operator"
+      ],
+      "certificates": [],
+      "network": {
+        "vceTs": [
+          "https://skellig.example"
+        ]
+      }
+    },
+    {
+      "id": "https://signpost.example",
+      "name": "Signpost Example Lookup",
+      "roles": [
+        "number-lookup"
+      ],
+      "certificates": [
+        "SFpxK8CZUI-LNORM3Bj9z7zwsnTmn3ruA_sYBV8LjZQ"
+      ],
+      "endpoints": {
+        "api": "https://signpost.example/v0.1",
+        "webhooks": "https://signpost.example/webhooks"
+      },
+      "accreditations": [
+        {
+          "subject": "number-lookup",
+          "jurisdiction": "GB",
+          "until": "2027-12-31",
+          "grantedBy": "Example UK Policy Administrator"
+        },
+        {
+          "subject": "number-lookup",
+          "jurisdiction": "IE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Ireland Policy Administrator"
+        },
+        {
+          "subject": "number-lookup",
+          "jurisdiction": "DE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Germany Policy Administrator"
+        },
+        {
+          "subject": "number-lookup",
+          "jurisdiction": "NL",
+          "until": "2027-12-31",
+          "grantedBy": "Example Netherlands Policy Administrator"
+        }
+      ]
+    },
+    {
+      "id": "https://ca.rcnx.example",
+      "name": "Rich Connexions CA",
+      "roles": [
+        "wallet-provider"
+      ],
+      "certificates": [
+        "DppB0vNfWpVfrcNWc5VPpIX9-W7jR810fZTDTs0YcqQ"
+      ],
+      "endpoints": {
+        "api": "https://ca.rcnx.example/v0.1",
+        "webhooks": "https://ca.rcnx.example/webhooks"
+      },
+      "issuingCertificates": [
+        "OzMvP5wW9_3gtrDUvE8pmoZXcg3uJW6q4czZRnvUMhg"
+      ]
+    },
+    {
+      "id": "https://accounts.rcnx.example",
+      "name": "Rich Connexions account service",
+      "roles": [
+        "account-service"
+      ],
+      "certificates": [
+        "8BQ-XwUCNavnNsN9d1pbwIoN0XZQxCctg1UgP_D0yAA"
+      ],
+      "endpoints": {
+        "api": "https://accounts.rcnx.example/v0.1"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "njaRu1ZJ1Wdik21T-z_YNOoEeAfa33V7nB2T5jPLlUQ",
+          "y": "QxtX72X4ZNSFSZK6cmbFE7iOWLZCDLnjyNGTfZg24x0"
+        }
+      ]
+    },
+    {
+      "id": "https://store.rcnx.example",
+      "name": "Rich Connexions evidence store",
+      "roles": [
+        "evidence-store"
+      ],
+      "certificates": [
+        "FCDG9NlhFRiX4LRJwhYPFZfcE9BVKZ7JT6-moeh1VtE"
+      ],
+      "endpoints": {
+        "api": "https://store.rcnx.example/v0.1",
+        "webhooks": "https://store.rcnx.example/webhooks"
+      }
+    },
+    {
+      "id": "https://demo.rcnx.example",
+      "name": "Demonstrator management page",
+      "roles": [
+        "management-page"
+      ],
+      "certificates": [
+        "zX9tNn6K5Jq3qoHC18rGWClM2uOozhLda_I53NX8zDE"
+      ],
+      "endpoints": {
+        "webhooks": "https://demo.rcnx.example/webhooks"
+      }
+    },
+    {
+      "id": "https://join.rcnx.example",
+      "name": "Rich Connexions joining service",
+      "roles": [
+        "joining-service"
+      ],
+      "certificates": [
+        "Quvp_mhREH18BuYwt__gB1sqh0b39_VbarZJvqv7NqQ"
+      ],
+      "endpoints": {
+        "api": "https://join.rcnx.example/v0.1",
+        "webhooks": "https://join.rcnx.example/webhooks"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1535 @@
+openapi: 3.1.0
+info:
+  title: OVC AP Account and Evidence Store API
+  version: 0.21.0
+  summary: The way in to the evidence store. Puts each business in control of its own account, and stores its Vets.
+  description: |
+    Draft 0.21.0, 27 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.21 puts the version in the address, and takes it out of the three addresses of the first sign-in, which a browser opens. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`).
+    Draft 0.20.5 calls the party that issues call-signing certificates the Call-Signing CA (CA for short). Only words change.
+    Draft 0.20.4 lets a VCE-O issue its own certificates, on a condition for the VCE-T. No message changes.
+    Draft 0.20.3 changes no rule: it no longer names files and requirements that are not published.
+    Draft 0.20 lets an OSP read its own approvals (`listOwnApprovals`).
+    Draft 0.19 no longer ties a VCE-O to the country of the numbers it signs for.
+    Draft 0.18 has a number VA gather its own evidence. An OSP no longer signs a statement about a number, and `endNumberAssignment` is gone.
+    Draft 0.17 has the business's passkey sign the terms when it approves an OSP, and gives the VCE-O that signed approval to pass on.
+    Draft 0.16 lets each OSP choose the VCE-O for its own approval, so the controlling party is no longer asked about one, and an AP can
+    change OSP without losing evidence.
+    Draft 0.15 accepts German and Dutch numbers.
+    Draft 0.14 adds what the agents' and controlling parties' screens need: complete proposals, spare passkeys, a second controlling
+    party, disputes, the read log and closing an account.
+    Draft 0.13 accepts Irish numbers and checks the accreditation of OSPs, Onboarding Agents and VCE-Os.
+    Draft 0.12 adds a way to regain an account after a lost passkey.
+    Draft 0.11 adds logos: the identity VA files a logo Vet with its image, and an OSP approval can name one logo.
+    Draft 0.10 changes both vetting journeys. The identity VA now checks a controlling party before the account exists, then
+    hands that person over to sign in; nothing is registered in advance and no link is emailed. An Onboarding Agent
+    now asks a number VA directly, with a write grant that lets that VA file Vets for that business's numbers.
+    Draft 0.9 tells an OSP when its approval starts or ends. Draft 0.8 added passkey sign-in and approval, the delivery of webhooks and the flag on a shared name, and shows which Vets can be used now. Draft 0.7 gave the CA its own address, separate from the account service. Draft 0.6 completed the evidence store: status changes can be written, an AP's Vets listed, and statements and
+    logos stored beside the Vets that rest on them. Every Vet carries its jurisdiction.
+    Draft 0.5 let a different VA from the identity VA prove the right to use a number. It follows the VCE-O and VCE-T API proposals 0.7.0: the certificate names the VCE-O and is limited to
+    names and numbers that are both vetted and authorised, and it travels to the VCE-T.
+
+    **Demonstrator departure: who issues the certificate**
+    The VCE-O API proposal has an independent party, listed in the Trust Registry, issue the certificate. It calls that party a Wallet Provider,
+    and bars it from naming itself or an affiliate as the VCE-O. Otherwise a VCE-O could permit names that nobody
+    vetted. This API allows it, on condition that the VCE-T fetches the vets and checks them itself (`trust-registry.yaml`,
+    "A VCE-O that issues its own certificates"). In the demonstrator Rich Connexions runs both the CA and the VCE-O, and lists them
+    apart as if they were independent. Before any live service they belong to different organisations, or are one entry and meet that condition. For the VCE-T's checks to pass, the demonstrator's trust list has to
+    show the demonstrator's CA as a Call-Signing CA.
+
+    **Three services, kept apart**
+    - The **AP account service** decides: one account per company, who controls it, which parties may act
+      for it, which VA may write what and which VCE-O may read. To everyone outside, it is the evidence store's front door.
+    - The **evidence store** holds and serves signed Vets by digest. It decides nothing: it applies the readers that the
+      account service names for each business.
+    - The **CA** issues call-signing certificates. It reads the AP's state from the account service for each
+      certificate, over the same `getState` the VCE-O uses, and has no other access to it.
+
+    **Who may do what**
+
+    | Caller | Signs in with | May |
+    |---|---|---|
+    | Identity VA | mutual TLS; accreditation read from the trust registry on every write | submit and revoke its own identity, name and logo Vets, once a controlling party has signed in |
+    | Number VA | mutual TLS and accreditation, as above, with an Onboarding Agent's write grant | submit and revoke its own number Vets |
+    | Accountable Party (AP) | passkey, held by a controlling party | see its Vets; approve or end the parties that act for it; see which VCE-O each OSP uses and what it read; change identity VA |
+    | Onboarding Agent | mutual TLS | see the state of the businesses that approve it; propose approvals; withdraw its proposals, its write grants or its own role |
+    | OSP | mutual TLS | choose the VCE-O for its own approval, and change it |
+    | VCE-O named on an active OSP approval | mutual TLS | read the AP's current state; obtain its call-signing certificate from the CA; read its Vets from the store |
+    | CA | mutual TLS; listed as a Call-Signing CA in the trust registry | read the AP's current state |
+
+    A VCE-T has no access here. It asks the VCE-O that announced the call (VCE-O API, `GET /evidence/{digest}` and
+    `GET /passports/{passportDigest}/evidence`).
+
+    **Who a controlling party is**
+    A person for whom the identity VA holds independently verifiable evidence of the right to control the business. In the
+    demonstrator that is a current director on the Companies House register who has passed the VA's ID and face check. An email
+    address at the business's domain is not enough, with or without a code sent to it: it shows only that someone
+    gave the person a mailbox. A digital credential issued by the business may be accepted later.
+
+    **Proving the right to use a number**
+    A business can use several number VAs, for example one for each country it has numbers in.
+    1. The Onboarding Agent asks a number VA to vet a number (`number-vet-request.yaml`). It sends a write grant that it signs itself, and may
+       name the number's provider.
+    2. The VA gathers its own evidence, outside these APIs. It may ask the OSP or another provider what rights they hold over the number and
+       whether it is correctly allocated. What they answer is evidence for the VA to weigh, and not a claim that anyone else relies on.
+    3. The VA submits the Vet with the grant (`submitNumberVet`), or refuses and tells the agent. The Vet is the VA's word that the
+       business has the right to use the number. Its `basis` says what kinds of evidence it relied on, and the evidence stays with the VA.
+
+    The write grant (`WriteGrant`) lets one VA file number Vets, for the numbers it lists, for one AP, for 14 days at most. It
+    is worth nothing to anyone else: the VA named in it must be the one that connects. Its power comes from the AP, because it
+    counts only while the AP's approval of that agent is active. Ending that approval ends every grant the agent has signed.
+
+    The AP therefore no longer confirms each number VA. Three checks remain: the VA must be accredited for numbers in that
+    country, the controlling party is told of every number Vet, and no call can use the number until the AP
+    adds it to an OSP's approval.
+
+    The number Vet names the AP by its identifier and does not depend on which VA vetted the identity, so it
+    survives a change of identity VA. It cannot be used while the identity Vet is not usable. It lasts 90 days at most, so
+    that the VA has to look again. If the VA learns sooner that the number has moved or ceased, it revokes the Vet.
+
+    **What this costs.** An OSP cannot stop a number's use through this service. It tells the VA, and calls keep their name until the VA
+    revokes. If the number passes to another business, a VA cannot file for the new one until the first VA has revoked. Each renewal, at least
+    every 90 days, needs a new request and a new write grant from the Onboarding Agent, and if the agent forgets, calls lose the name. Nobody else
+    can check the VA's evidence afterwards.
+
+    A call to the number that asks for a code would show only who answers it, not who has the right to use it.
+    It is not accepted as proof here.
+
+    **Two kinds of digest**
+    A `sha256-` digest here identifies one signed Vet. The 43-character digest in the VCE-O and VCE-T APIs
+    covers all the AP's vetted material. The VCE-O assembles that material from the Vets it reads here
+    and computes the digest. It also derives the one `status` those APIs carry (vetted, on_notice, expired or
+    revoked) from the status of each Vet.
+
+    **The certificate carries the vetted details**
+    A VCE-T should need no lookup to handle a normal call. The AP's call-signing certificate names the AP,
+    lists its vetted numbers (TNAuthList, RFC 8226) and fixes the exact `rcd` values that may be signed
+    under it (`permittedValues`, RFC 9118). An `rcd` PASSporT (RFC 9795) signed under it is therefore
+    limited to what was vetted. Evidence is read only when a VCE-T or its network wants more.
+
+    The certificate reaches the VCE-T with each call that is announced to it. The CA returns
+    PEM; the VCE-T API takes base64 DER without the root, so the VCE-O converts it.
+
+    The target is an accredited CA under a GSMA root. The demonstrator uses the same certificate
+    profile under a root of its own, which stands in for a GSMA root and is not one, and its CA is a separate service. The CA's certificate and each one it issues
+    carry the marker for signing calls (`trust-registry.yaml`, "One root above the CA and this list").
+
+    **First sign-in: one browser from the check to the passkey**
+    1. The Onboarding Agent submits the business to the identity VA (`vet-request.yaml`). The VA contacts the person named there.
+    2. The VA checks, on its own pages, that this person is a controlling party of the business.
+    3. The VA sends that same browser to `openActivation`. This is OpenID Connect sign-in started by the issuer (Core, section 4).
+    4. The service sets a cookie and sends the browser back to the VA with an authorisation code request: PKCE, `state`,
+       `nonce`, `max_age=600` and the AP identifier in `login_hint`. The VA knows this browser, so the person sees nothing.
+    5. The service accepts the return only in the browser that holds the cookie. It exchanges the code for the VA's signed ID
+       token (`ControllingPartyCheck`), which says who the business is, on what evidence and when the person was checked.
+    6. In the same browser the person creates a passkey. The account now exists, and they are signed in.
+    7. The person sees the parties proposed to act for the business and approves those they want.
+    8. The VA is told (`accountOpened`) and submits its Vets. It cannot submit one before this.
+
+    If the business already has an account, step 6 opens nothing. It starts a claim, described next.
+
+    **Regaining an account**
+    A person who passes the check for a business that already has an account may claim it. The passkey may have been lost, or
+    somebody else may have opened the account: the service cannot tell the two apart, so there is one way for both.
+    1. The person creates a passkey in the same browser (`registerPasskey` answers 202). For seven days it shows the end of
+       the wait and lets them withdraw, and does nothing else.
+    2. The holder is told at once, in the account and by email, with the end date. The VA is told `already-held`.
+    3. The holder can object (`objectToClaim`). That ends the claim and deletes its passkey. The session is enough, because an
+       objection gives nobody any power. The person may pass a new check and claim again.
+    4. If nobody objects, the new passkey takes over when the wait ends. The old passkeys and sessions stop working, and the
+       claimant's email address replaces the old one. The old address is told. Vets, approvals and calls are not affected.
+    The parties proposed in a claimant's check (`ovc_proposed`) are ignored, and a claim does not change the identity VA.
+    There is one claim at a time for a business.
+
+    **What this costs.** A director who has lost the passkey cannot end an approval for seven days. A holder who opened the
+    account wrongly can object to every claim, and then a person has to settle it.
+
+    **What this order costs.** The service no longer sees the check start, so it cannot tell a person who was checked in this
+    browser from one who passed the check on to somebody else. The VA has to prevent that: it runs the check and the
+    hand-over in one browser on the person's own device, and never offers to continue on another. Otherwise an agent could
+    start the check, have the genuine director complete it elsewhere and end up holding the passkey. The ten-minute
+    limit narrows the gap and does not close it.
+
+    **More than one controlling party**
+    A second person takes the same way in as the first: they pass the identity VA's check, which starts a claim. The holder can let
+    that person in (`admitClaimant`) in place of objecting. After that the two have equal power, and either can remove the other.
+    A claim that runs its seven days replaces all of them, and any of them can object. Adding or removing a passkey, changing the contact address
+    and closing the account each need a fresh passkey check, as an approval does.
+
+    **Who chooses the VCE-O**
+    The OSP does, because the business has no way to judge one. The controlling party approves the OSP on a page that says so in plain words.
+    The OSP then names an accredited VCE-O on that approval (`chooseVceO`), and can change it. That VCE-O may sign under that approval
+    and read the AP's evidence until the approval ends or names another. So the controlling party cannot refuse one VCE-O and keep the
+    OSP. The VCE-O in turn chooses the VCE-T, and neither the OSP nor the AP is asked.
+
+    An AP with two OSPs can have two VCE-Os. Each sees only the approvals that name it, and all of the AP's Vets.
+
+    **Moving to another OSP**
+    Vets belong to the AP. Ending an OSP's approval ends no Vet, so calls through a newly approved OSP are signed on
+    the Vets already there. A number Vet rests on no OSP's word, so it stands when the business moves with its number.
+
+    **Accreditation**
+    The service checks each party against the trust registry whatever a chooser offered, and `trust-registry.yaml` says which
+    country counts. When the accreditation behind an active approval ends, the approval stays on the account and does nothing: an agent's
+    write grants are refused, the VCE-O refuses an OSP's calls, and the CA gives a VCE-O no certificate. The holder
+    gets one notice. The approval works again if the accreditation is renewed.
+
+    **Passkey sign-in and approval**
+    To sign in, the browser asks for a challenge (`startSignIn`), and the passkey's answer opens a session
+    (`openSession`). The session cookie is HttpOnly, Secure and SameSite=Strict, and ends after 30 minutes without use.
+
+    A session alone may read the account and end an authorisation. Anything that gives power to a party
+    needs a fresh passkey check over that one request:
+    1. The browser asks for an approval challenge, giving the method, path and SHA-256 of the body it will send.
+    2. The controlling party uses the passkey, with user verification.
+    3. The browser sends the request with the passkey's answer in `OVC-Passkey-Approval`.
+    The service refuses the request if the challenge was made for another method, path, body or account, was used
+    before, or is over five minutes old. The passkey does not show what is being approved, so the page must.
+
+    **Approving an OSP leaves a signature.** For that one request the challenge is not random. The browser also sends the body it will
+    send later, the service writes the approval's terms from it, with the identifier the approval will have and a random value, and the
+    challenge is their digest (`ApprovalTerms` in `signed-approval.yaml`). The person sees and does the same as before. The service keeps the
+    terms, the passkey's answer and its public key while the approval is active, also if that passkey is removed or replaced meanwhile.
+
+    **Webhooks**
+    - Each goes to `POST {webhooks}/{version}/{name}`, where `webhooks` is the root in the receiver's trust registry entry, `version` the newest one there that
+      both sides know and `name` the name below, for example `/v0.21/stateChanged`. If the entry has no `versions`, it goes to `POST {webhooks}/{name}`. The receiver matches the account service's certificate.
+    - The message is saved in the same transaction as the change that caused it, then retried until it is accepted,
+      at least every five minutes. A newer `stateChanged` for the same AP replaces an older one still waiting.
+    - `trustRegistryChanged` is the exception: it is not saved, and it is dropped after five minutes (`trust-registry.yaml`).
+    - Messages can arrive twice or out of order. A receiver ignores a `State` whose `sequence` is
+      not higher than the one it holds for that AP, and an `authorisationChanged` whose `sequence` is not higher than
+      the one it holds for that `authorisationId`. An OSP can hold several approvals from one AP.
+    - A message can also be late. The VCE-O therefore reads the state again every five minutes, and signs no
+      call on a state it last confirmed more than 15 minutes ago.
+
+    **Open points**
+    - Ported and sub-allocated numbers. Ofcom's data shows which provider a UK range was allocated to, not who
+      serves a ported number, and we know of no central record of that. The demonstrator should use a number that
+      has not been ported.
+    - How a VA learns that a number has been ported away or ceased before its Vet ends.
+    - Whether the VA already runs ID and face checks, and can hand over the result through OpenID Connect.
+    - What besides a register entry shows the right to control a business: a person with significant control, or a credential
+      issued by the business.
+    - Who settles a claim that the holder objects to, and on what evidence.
+    - How a person with a lost passkey starts the VA's check without an agent, and without being shown whether the business has an account.
+    - Which value `organizationIdentifier` carries: the OVC identifier, or the ETSI form for a trade register
+      number, such as `NTRGB-01234567`, which would suit EU business wallets.
+    - How uniqueness holds when there is more than one account service.
+    - This API takes over AP creation, material and delegations from the VCE-O API draft 0.2. The enablers
+      proposal places those at the home VCE-O.
+    - The VCE-O API proposal gives an AP one home VCE-O. Here it has one for each OSP approval.
+    - Who assigns the object identifier of the certificate extension that names the VCE-O. The VCE-O API proposal
+      leaves this open; the demonstrator needs a temporary one.
+servers:
+  - url: https://accounts.rcnx.example/v0.21
+    description: AP account service
+tags:
+  - {name: First sign-in, description: Controlling party's browser}
+  - {name: Passkey, description: Controlling party's browser}
+  - {name: AP account, description: The business}
+  - {name: Onboarding Agent, description: Onboarding Agent to account service}
+  - {name: Vets, description: VA to account service}
+  - {name: Numbers, description: Number VA and OSP to account service}
+  - {name: OSP, description: OSP to account service}
+  - {name: VCE-O, description: VCE-O and CA to account service}
+  - {name: Certificates, description: VCE-O to CA. Separate service; an independent Call-Signing CA in a live service}
+  - {name: Evidence store, description: Separate service}
+paths:
+  /activate:
+    servers: [{url: 'https://accounts.rcnx.example', description: 'AP account service, without a version'}]
+    get:
+      tags: [First sign-in]
+      operationId: openActivation
+      summary: The identity VA sends the controlling party's browser here after its check
+      description: |
+        The parameters are those of OpenID Connect Core section 4. Sets the session cookie and redirects to the VA's
+        authorisation endpoint. It grants nothing by itself: anyone can open this address.
+        It and the two that follow have no version, because a VA holds `/activate` and `/activate/return` in its settings, and the session cookie is only sent under `/activate`.
+      security: []
+      parameters:
+        - {name: iss, in: query, required: true, schema: {type: string, format: uri}, description: 'The `oidcIssuer` of a VA accredited for identity in the trust registry. Any other is refused'}
+        - {name: login_hint, in: query, required: true, schema: {$ref: '#/components/schemas/ApId'}, description: The business. Only a hint; the ID token decides}
+      responses:
+        '303': {description: Redirect to the VA's authorisation endpoint}
+        '403': {description: The issuer is not that of an accredited identity VA}
+  /activate/return:
+    servers: [{url: 'https://accounts.rcnx.example', description: 'AP account service, without a version'}]
+    get:
+      tags: [First sign-in]
+      operationId: returnFromCheck
+      summary: The browser returns from the VA with a code
+      description: |
+        Refused unless `state` belongs to the session cookie in this browser. The service then redeems the
+        code and validates the ID token against the `ControllingPartyCheck` schema. `auth_time` must be within ten minutes.
+      security: [{activationSession: []}]
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 'Page that asks the browser to create a passkey. If the business already has an account, the page says that this starts a claim and how long the wait is'}
+        '403': {description: 'Different browser, or the token does not show a recent check of a controlling party of this business'}
+        '409': {description: A claim on this business is already waiting. No second one is started}
+  /activate/passkey:
+    servers: [{url: 'https://accounts.rcnx.example', description: 'AP account service, without a version'}]
+    post:
+      tags: [First sign-in]
+      operationId: registerPasskey
+      summary: Create the passkey, which opens the account or starts a claim on one that exists
+      security: [{activationSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: WebAuthn registration response}
+      responses:
+        '201':
+          description: Account active and signed in (`ap_session` cookie). Authorisations are still `proposed` until approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '202':
+          description: The business already has an account, so a claim has started. Its holder and the VA are told. Sets the `claim_session` cookie, not `ap_session`
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Claim'}
+        '409': {description: 'The page had said that this would open an account, and the business gained one in the meantime, or a claim is already waiting. No passkey is kept'}
+  /session/challenge:
+    post:
+      tags: [Passkey]
+      operationId: startSignIn
+      summary: Ask for a sign-in challenge
+      description: Names no account, so it cannot be used to find out who has one.
+      security: []
+      responses:
+        '200':
+          description: Works once, for five minutes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyChallenge'}
+  /session:
+    post:
+      tags: [Passkey]
+      operationId: openSession
+      summary: Sign in with the passkey's answer
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: WebAuthn authentication response}
+      responses:
+        '200':
+          description: |
+            Signed in. Sets the `ap_session` cookie. For the passkey of a claim that is still waiting, sets `claim_session` instead
+            and the reply carries `claim`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apId]
+                properties:
+                  apId: {$ref: '#/components/schemas/ApId'}
+                  claim: {$ref: '#/components/schemas/Claim'}
+        '403': {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [Passkey]
+      operationId: closeSession
+      summary: Sign out
+      security: [{passkey: []}]
+      responses:
+        '204': {description: Signed out}
+  /aps/{apId}/approval-challenges:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Passkey]
+      operationId: startApproval
+      summary: Ask for a challenge that approves one request
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalRequest'}
+      responses:
+        '201':
+          description: Works once, for five minutes, for that request only
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyChallenge'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    get:
+      tags: [AP account]
+      operationId: getAccount
+      summary: See the account, its Vets and its authorisations
+      security: [{passkey: []}]
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/claim:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    get:
+      tags: [AP account]
+      operationId: getClaim
+      summary: The claimant reads when the wait ends
+      description: The holder sees the dates in `Account`, and never the code.
+      security: [{claimSession: []}]
+      responses:
+        '200':
+          description: The claim that is waiting
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClaimantView'}
+        '403': {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [AP account]
+      operationId: withdrawClaim
+      summary: The claimant withdraws the claim
+      security: [{claimSession: []}]
+      responses:
+        '204': {description: Withdrawn. Its passkey is deleted and the holder is told}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/claim/objection:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: objectToClaim
+      summary: The holder objects, which ends the claim
+      description: The session is enough. An objection gives nobody any power, and has to be quick.
+      security: [{passkey: []}]
+      responses:
+        '204': {description: The claim has ended and its passkey is deleted}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: No claim is waiting}
+  /aps/{apId}/claim/admission:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: admitClaimant
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: The holder lets the claimant in as a second controlling party
+      description: |
+        The claimant has passed the same check of an identity VA as the holder did. Ends the claim: the claimant's passkey works at
+        once, and the holder's goes on working. The holder types the code that the claimant's page shows, so that a stranger who
+        claims at the same moment is not let in by mistake. Three wrong codes end this way in for that claim.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClaimAdmission'}
+      responses:
+        '204': {description: 'The business has another controlling party'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'No claim is waiting, or three wrong codes were given'}
+        '422': {description: 'The code is wrong'}
+  /aps/{apId}/passkeys:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: addPasskey
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Start adding a spare passkey for the person signed in
+      description: |
+        The reply is the challenge for the new passkey. `finishPasskey` completes it.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [label], properties: {label: {type: string, minLength: 1, maxLength: 40, description: 'Such as Office laptop'}}}
+      responses:
+        '201':
+          description: Works once, for five minutes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NewPasskey'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/passkeys/{passkeyId}:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: passkeyId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [AP account]
+      operationId: finishPasskey
+      summary: Finish adding the spare passkey
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: WebAuthn registration response}
+      responses:
+        '204': {description: 'Added. Every controlling party is told'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/passkeys/{passkeyId}/removal:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: passkeyId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [AP account]
+      operationId: removePasskey
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Remove a passkey
+      description: |
+        A controlling party may remove their own or another's. Sessions opened with it end. Removing a person's last passkey ends their
+        control, and they are told by email.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: 'Removed'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'It is the last passkey of the account'}
+  /aps/{apId}/contact:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: changeContact
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Change the address for copies of notices
+      description: |
+        For the person signed in. The old address and the new one are both told. No reply ever shows an address.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [email], properties: {email: {type: string, format: email, maxLength: 254}}}
+      responses:
+        '204': {description: 'Changed'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/evidence-reads:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    get:
+      tags: [AP account]
+      operationId: listAccountReads
+      parameters:
+        - {name: before, in: query, schema: {type: string, format: date-time}}
+      summary: See which VCE-O read which evidence, and when
+      description: |
+        From the evidence store's read log (`listReads`), newest first.
+      security: [{passkey: []}]
+      responses:
+        '200':
+          description: At most 100
+          content:
+            application/json:
+              schema: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/EvidenceRead'}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/closure:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: closeAccount
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Close the account
+      description: |
+        Ends every approval and proposal, a waiting claim and every session, deletes the passkeys and contact addresses, and names no
+        reader to the evidence store. The VCE-Os and the OSPs are told. The Vets stay in the store and can no
+        longer be used or read, and the numbers are free for another AP. Someone who passes the check again opens a new account, which
+        starts with no approvals and none of the old Vets. Its `sequence` goes on from the old account's, because the evidence store and the
+        VCE-O ignore a lower one. A write grant signed before the closing is refused.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '204': {description: 'Closed'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/vets/{digest}/dispute:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - $ref: '#/components/parameters/Digest'
+    post:
+      tags: [AP account]
+      operationId: disputeVet
+      summary: Dispute a Vet
+      description: |
+        Goes to the VA that signed it (`vetDisputed`), which alone can revoke it. The Vet goes on counting until then. To stop its use
+        at once, the controlling party ends the approval that covers it.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Dispute'}
+      responses:
+        '202': {description: 'Sent to the VA'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'A dispute about this Vet is already open, or the Vet can no longer be used'}
+  /aps/{apId}/vets/{digest}/dispute/answer:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - $ref: '#/components/parameters/Digest'
+    post:
+      tags: [Vets]
+      operationId: answerDispute
+      summary: The VA stands by its Vet
+      description: |
+        To accept a dispute the VA revokes the Vet (`revokeVet`), which closes the dispute too.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [text], properties: {text: {type: string, minLength: 1, maxLength: 500}}}
+      responses:
+        '204': {description: 'The controlling party is told'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'No dispute is open'}
+  /agent/businesses:
+    get:
+      tags: [Onboarding Agent]
+      operationId: listBusinesses
+      summary: List the businesses the calling agent acts for
+      description: |
+        Those whose approval of this agent is active. It never shows another agent's proposals, a party the agent did not propose, a number
+        Vet filed under another agent's grant, the evidence itself or anything about a controlling party.
+      security: [{ecosystemParty: []}]
+      responses:
+        '200':
+          description: In order of legal name
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AgentBusiness'}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/proposals:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Onboarding Agent]
+      operationId: proposeAuthorisation
+      summary: Propose a complete approval of an OSP
+      description: |
+        Any time while this AP's approval of the agent is active, for a new approval or a renewal. It has no effect until a controlling
+        party approves it. The accreditation of the OSP is checked as in `authorise`. It replaces a bare proposal of the same OSP from the
+        identity VA's check. The controlling party is told.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Proposal'}
+      responses:
+        '201':
+          description: Waiting for a controlling party
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Authorisation'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'Twenty proposals are already waiting for this AP'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/proposals/{authorisationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: authorisationId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [Onboarding Agent]
+      operationId: withdrawProposal
+      summary: The agent withdraws its proposal
+      security: [{ecosystemParty: []}]
+      responses:
+        '204': {description: 'Withdrawn'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'It has been approved. Only a controlling party can end it'}
+  /aps/{apId}/write-grants/{jti}:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: jti, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [Onboarding Agent]
+      operationId: withdrawGrant
+      summary: The agent withdraws a write grant it signed
+      description: |
+        Works for a grant the service has not seen yet. Vets already filed under it stay.
+      security: [{ecosystemParty: []}]
+      responses:
+        '204': {description: 'Any Vet filed under it from now on is refused'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/agent-role:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    delete:
+      tags: [Onboarding Agent]
+      operationId: leaveBusiness
+      summary: The agent stops acting for this AP
+      description: |
+        The same effect as the controlling party ending the approval. The agent's waiting proposals go too. The OSP's approval stays.
+      security: [{ecosystemParty: []}]
+      responses:
+        '204': {description: 'Ended. The controlling party is told'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/authorisations:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: authorise
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Approve a proposed party, or another
+      description: |
+        What each role may do once approved:
+        - `onboarding-agent`: choose number VAs for this AP, by signing write grants;
+        - `osp`: ask for calls from the listed numbers to show one of the listed names. A number or name may be listed before it is vetted, and
+          is of no use until it is. It also chooses the VCE-O that signs those calls and reads this AP's evidence (`chooseVceO`).
+
+        A VCE-O is not approved here. An approval of a second OSP does not end the first.
+        Refused with 422 and a reason to show if the party is not accredited now for that role: an OSP in the country of every
+        number listed, an Onboarding Agent in the company's country.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuthorisationInput'}
+      responses:
+        '201':
+          description: Active
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Authorisation'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/authorisations/{authorisationId}:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: authorisationId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [AP account]
+      operationId: endAuthorisation
+      summary: End an authorisation at once
+      description: |
+        The session is enough. It only takes power away, and has to be quick. For an OSP, the VCE-O it chose loses its access at
+        once, unless another active approval names the same one. No Vet ends.
+      security: [{passkey: []}]
+      responses:
+        '204': {description: Ended; the VCE-O it named is told}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/authorisations/{authorisationId}/vce-o:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - {name: authorisationId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [OSP]
+      operationId: chooseVceO
+      summary: The OSP names the VCE-O for its own approval, or changes it
+      description: |
+        Until the first choice, no call under this approval shows the name. A change takes effect at once: the new VCE-O is told, and so
+        is the old one, which loses its access unless another active approval names it. Naming the same one again changes nothing.
+        The controlling party is not asked, and sees the choice in `Account`. A new approval starts without one, a renewal included.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VceOChoice'}
+      responses:
+        '204': {description: 'Chosen'}
+        '403': {description: 'The approval is not this OSP''s, or is not active'}
+        '422': {description: 'The party is not a VCE-O with an accreditation in force. Which country it is for does not matter here'}
+  /osp/approvals:
+    get:
+      tags: [OSP]
+      operationId: listOwnApprovals
+      summary: The OSP reads its own approvals, from every business
+      description: |
+        For an OSP that has no webhook address, has lost a message or has restarted. Each entry is what `authorisationChanged` would say now,
+        with the VCE-O that the OSP has chosen, if any. An approval that has ended, or has passed its `expiresAt`, is shown as `ended` for as
+        long as the account service keeps it. **One that is missing is not in force**, for example because the business closed its account.
+        It shows no proposal, and nothing about another party's approval.
+      security: [{ecosystemParty: []}]
+      responses:
+        '200':
+          description: In no order. Empty if there is none
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AuthorisationChange'}}
+        '403': {description: The caller is not an OSP in the trust registry}
+  /aps/{apId}/va-changes:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [AP account]
+      operationId: changeVa
+      parameters:
+        - $ref: '#/components/parameters/PasskeyApproval'
+      summary: Move the identity vet to another VA
+      description: |
+        The existing Vet stays current until the new VA completes its own, or until the existing Vet expires,
+        whichever comes first. If the old VA has lost accreditation, the deadline set by the JPA applies instead.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newVa]
+              properties:
+                newVa: {$ref: '#/components/schemas/PartyId'}
+      responses:
+        '202': {description: The new VA may now submit an identity Vet}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/NotAccredited'}
+  /aps/{apId}/number-vets:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Numbers]
+      operationId: submitNumberVet
+      summary: A number VA submits its Vet for one number, with the agent's write grant
+      description: |
+        Accepted only if all of these hold:
+        - the caller is the `iss` of the Vet and the `va` of the grant, and is accredited for numbers in the Vet's jurisdiction, which is
+          the country of the number;
+        - the grant has not been withdrawn, and is signed by an Onboarding Agent whose approval by this AP is active and which is accredited in the
+          company's country, names this AP, this service, the number
+          and the jurisdiction, and is in date;
+        - the Vet has a `basis`, has no `support`, and ends no more than 90 days after its `iat`;
+        - the identity Vet is usable, and no other AP holds the number.
+        The controlling party is told.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NumberVetSubmission'}
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VetSummary'}
+        '403': {description: 'The grant, or the approval or accreditation behind it, does not allow this'}
+        '409': {description: 'The identity Vet is not usable, or the number is held by another AP'}
+        '422': {description: 'A signature, digest or date is wrong, or the jurisdiction is not the country of the number'}
+  /aps/{apId}/logo-vets:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Vets]
+      operationId: submitLogoVet
+      summary: The identity VA submits its Vet for a logo, with the image
+      description: |
+        The same callers as `submitVet`. Accepted only if all of these hold:
+        - the VA is accredited for logos in the Vet's jurisdiction, and the identity Vet is usable;
+        - the image is a square PNG of 50 KB or less. SVG is refused, because it can carry a script;
+        - `subject.value` is the SHA-256 digest of the image, and is the only entry in `support`;
+        - `basis` says what the VA relied on.
+        The image and the Vet are written to the evidence store together.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LogoVetSubmission'}
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VetSummary'}
+        '403': {$ref: '#/components/responses/NotAccredited'}
+        '404': {description: The business has no account yet}
+        '409': {description: The identity Vet is not usable}
+        '422': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/vets:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Vets]
+      operationId: submitVet
+      summary: The identity VA submits a signed identity or name Vet. A logo Vet goes to `submitLogoVet`
+      description: |
+        Only from the VA whose check opened the account, or the one the AP has since moved to. The service checks the
+        signature and that the VA is accredited for this kind of Vet, then writes it to the evidence store. A number Vet is
+        refused with 422: it goes to `submitNumberVet`. So is a logo Vet, which goes to `submitLogoVet` with its image.
+        A name already used by another AP is accepted and flagged (`nameAlsoInUse`).
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema: {type: string, description: JWS signed by the VA. Its payload follows the `Vet` schema}
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlaggedVetSummary'}
+        '403': {$ref: '#/components/responses/NotAccredited'}
+        '404': {description: The business has no account yet}
+        '422': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/vets/{digest}/revocation:
+    parameters:
+      - $ref: '#/components/parameters/ApId'
+      - $ref: '#/components/parameters/Digest'
+    post:
+      tags: [Vets]
+      operationId: revokeVet
+      summary: Revoke a Vet. Only the VA that signed it may do so
+      description: Revoking the identity Vet stops every Asset Vet from being used, without deleting them.
+      security: [{ecosystemParty: []}]
+      responses:
+        '204': {description: Revoked; the AP's VCE-Os are told}
+        '403': {$ref: '#/components/responses/Problem'}
+  /aps/{apId}/state:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    get:
+      tags: [VCE-O]
+      operationId: getState
+      summary: What a VCE-O needs before it signs a call
+      description: |
+        The VCE-O caches this. Changes are pushed to it, so no call waits for this request. The CA reads it for every certificate and never
+        caches it. A VCE-O gets only the approvals that name it. The CA gets them all.
+      security: [{ecosystemParty: []}]
+      responses:
+        '200':
+          description: Current state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/State'}
+        '403': {description: 'The caller is neither named as VCE-O on an active approval of this AP nor a Call-Signing CA in the trust registry'}
+  /aps/{apId}/certificates:
+    servers:
+      - url: https://ca.rcnx.example/v0.21
+        description: Demonstrator CA
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Certificates]
+      operationId: issueCertificate
+      summary: Issue a short-lived call-signing certificate for the AP
+      description: |
+        Called by the VCE-O that the OSP chose, which holds the private key as the AP's key manager. The CA takes nothing
+        but the public key from the request. It lists the names and numbers that have a `usable` Vet in
+        `State` and are covered by the OSP's authorisation, and names the calling VCE-O. It refuses unless that authorisation
+        names the calling VCE-O, or if it cannot read the AP's state from the account service.
+        Every number in a certificate can be used with every name in it. A business that ties a name to
+        particular numbers has one OSP authorisation, and so one certificate, for each name.
+        It refuses with 403 if the calling VCE-O has no accreditation in force. Which country that is for does not matter here.
+        After a `stateChanged` that alters a listed name or number, the VCE-O asks for a new certificate.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csr, authorisationId]
+              properties:
+                csr: {type: string, description: PKCS#10 request in PEM. Only the public key is used}
+                authorisationId: {type: string, format: uuid, description: The OSP authorisation the certificate serves}
+      responses:
+        '201':
+          description: Certificate and chain
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallSigningCertificate'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'The identity Vet is not usable, or no name or no number has a usable Vet'}
+        '503': {description: The AP's state could not be read. No certificate is issued}
+  /evidence/{digest}:
+    servers:
+      - url: https://store.rcnx.example/v0.21
+        description: Evidence store
+    parameters: [{$ref: '#/components/parameters/Digest'}]
+    get:
+      tags: [Evidence store]
+      operationId: getEvidence
+      summary: Read a stored item by digest
+      description: |
+        Read by an AP's VCE-O, which learns the digests from `getState`. The store serves an item only to the readers
+        now recorded for the AP it belongs to (`setReader`). A logo belongs to the AP of every Vet that rests on it. VCE-Ts ask the VCE-O.
+      security: [{ecosystemParty: []}]
+      responses:
+        '200':
+          description: The item exactly as stored. For a Vet, the JWS as the VA signed it
+          headers:
+            OVC-Vet-Status:
+              description: Status now, for a Vet only. The signed Vet itself does not change when it is revoked.
+              schema: {type: string, enum: [current, expired, revoked, on-notice]}
+          content:
+            application/jose:
+              schema: {type: string}
+            image/png: {}
+            image/svg+xml: {}
+        '403': {description: The caller is not a VCE-O that an OSP of this business now uses}
+        '404': {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [Evidence store]
+      operationId: putEvidence
+      summary: Write a signed Vet or a logo. Account service only
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: {type: string, enum: [vet, logo]}
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema: {type: string}
+          image/png: {}
+          image/svg+xml: {}
+      responses:
+        '201': {description: Stored}
+        '422': {description: The content does not match the digest}
+  /evidence/{digest}/status-events:
+    servers:
+      - url: https://store.rcnx.example/v0.21
+        description: Evidence store
+    parameters: [{$ref: '#/components/parameters/Digest'}]
+    post:
+      tags: [Evidence store]
+      operationId: recordStatus
+      summary: Record a revocation or a notice against a Vet. Account service only
+      description: Added to the Vet's history, never written over it. A revocation is final.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StatusEvent'}
+      responses:
+        '201': {description: Recorded}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {description: Already revoked}
+  /readers/{apId}:
+    servers:
+      - url: https://store.rcnx.example/v0.21
+        description: Evidence store
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    put:
+      tags: [Evidence store]
+      operationId: setReader
+      summary: Name the VCE-Os that may read this AP's evidence, or none. Account service only
+      description: |
+        Sent whenever the VCE-Os named on this AP's active approvals change, by a choice or by an approval ending or running out. The
+        list replaces the one before. Kept as history, never written over. The account service saves
+        the message with the change that caused it and retries it, as it does a webhook. Until the first one, nobody can read.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Reader'}
+      responses:
+        '204': {description: 'Applied, or older than the one already held and ignored'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /evidence-reads/{apId}:
+    servers:
+      - url: https://store.rcnx.example/v0.21
+        description: Evidence store
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    get:
+      tags: [Evidence store]
+      operationId: listReads
+      parameters:
+        - {name: before, in: query, schema: {type: string, format: date-time}}
+      summary: List the reads of one AP's evidence, newest first. Account service only
+      security: [{ecosystemParty: []}]
+      responses:
+        '200':
+          description: At most 100
+          content:
+            application/json:
+              schema: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/EvidenceRead'}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /evidence:
+    servers:
+      - url: https://store.rcnx.example/v0.21
+        description: Evidence store
+    get:
+      tags: [Evidence store]
+      operationId: listVets
+      summary: List the Vets of one AP, or those for one number or name. Account service only
+      description: Fills `Account` and `State`, and shows whether another AP already holds a number or name.
+      security: [{ecosystemParty: []}]
+      parameters:
+        - {name: apId, in: query, schema: {$ref: '#/components/schemas/ApId'}}
+        - {name: assetType, in: query, schema: {type: string, enum: [number, name, logo]}}
+        - {name: assetValue, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Matching Vets, whatever their status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/VetSummary'
+                    - type: object
+                      required: [apId]
+                      properties:
+                        apId: {$ref: '#/components/schemas/ApId'}
+webhooks:
+  accountOpened:
+    post:
+      summary: Sent to the identity VA when the hand-over ends, whether or not an account was opened
+      description: |
+        On `opened` the VA submits its Vets. On `already-held` it stops because another person controls the account, and the person
+        it checked may now have a claim waiting.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccountOpened'}
+      responses:
+        '204': {description: Received}
+  vetDisputed:
+    post:
+      summary: Sent to the VA that signed a Vet when a controlling party disputes it
+      description: The VA looks again, then revokes the Vet (`revokeVet`) or stands by it (`answerDispute`).
+      security: [{ecosystemParty: []}]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VetDisputed'}
+      responses:
+        '204': {description: Received}
+  stateChanged:
+    post:
+      summary: Sent to each of the AP's VCE-Os when a Vet, an authorisation or the account changes
+      description: |
+        Each VCE-O gets the state as `getState` gives it. One that is no longer named on any active approval gets a last message with no
+        `authorisations`.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/State'}
+      responses:
+        '204': {description: Received}
+  authorisationChanged:
+    post:
+      summary: Sent to an OSP when its approval starts or ends
+      description: |
+        The `authorisationId` is the `delegationId` that the OSP puts in every call request (VCE-O API, `requestCall`). An
+        approval that reaches its `expiresAt` ends without a message. `listOwnApprovals` answers the same at any time. When one starts, the OSP names its VCE-O (`chooseVceO`).
+      security: [{ecosystemParty: []}]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuthorisationChange'}
+      responses:
+        '204': {description: Received}
+components:
+  securitySchemes:
+    ecosystemParty: {type: mutualTLS, description: Certificate matched to the party's entry in the trust registry}
+    passkey: {type: apiKey, in: cookie, name: ap_session, description: Session opened with the AP's passkey}
+    claimSession: {type: apiKey, in: cookie, name: claim_session, description: 'Session of a claimant while the wait lasts. It can read and withdraw the claim, and nothing else'}
+    activationSession: {type: apiKey, in: cookie, name: activation_session, description: 'HttpOnly, Secure, bound to one link'}
+  parameters:
+    ApId: {name: apId, in: path, required: true, schema: {$ref: '#/components/schemas/ApId'}}
+    PasskeyApproval:
+      name: OVC-Passkey-Approval
+      in: header
+      required: true
+      description: Base64url of the WebAuthn authentication response, as JSON, to a challenge from `startApproval` for this exact request
+      schema: {type: string}
+    Digest: {name: digest, in: path, required: true, schema: {$ref: '#/components/schemas/Digest'}}
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema: {type: object}
+    NotAccredited:
+      description: The VA is not accredited for this, or has no right to act for this AP
+      content:
+        application/problem+json:
+          schema: {type: object}
+  schemas:
+    ApId: {type: string, maxLength: 64, pattern: '^EUID:GBCH\.([0-9]{8}|[A-Z]{2}[0-9]{6})$'}
+    Digest: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$'}
+    PartyId: {type: string, format: uri, description: 'Identifier of the party in the trust registry: a web address (`trust-registry.yaml`)'}
+    AccountOpened:
+      type: object
+      required: [apId, result]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        result: {type: string, enum: [opened, already-held]}
+    ControllingPartyCheck:
+      type: object
+      description: |
+        Claims the account service requires in the VA's signed ID token. The person's name is not among them. The account
+        service keeps `email` to warn the holder, and never treats it as evidence.
+      required: [iss, aud, exp, nonce, auth_time, email, ovc_company_number, ovc_legal_name, ovc_control_basis, ovc_match, ovc_proposed]
+      properties:
+        iss: {type: string, format: uri, description: The `oidcIssuer` in the VA's trust registry entry}
+        aud: {type: string, description: 'The client identifier: the account service''s own party identifier'}
+        exp: {type: integer}
+        nonce: {type: string, description: Ties the result to this browser session}
+        auth_time: {type: integer, description: When the VA finished checking the person. Refused if more than ten minutes ago}
+        email: {type: string, format: email, description: An address the VA has used to reach this person}
+        ovc_company_number: {type: string, pattern: '^([0-9]{8}|[A-Z]{2}[0-9]{6})$', description: 'Exactly as on the register, with leading zeros. Any other form is refused and never corrected'}
+        ovc_legal_name: {type: string, minLength: 1}
+        ovc_control_basis:
+          type: string
+          enum: [registered-director]
+          description: |
+            The independently verifiable evidence that this person controls the business. `registered-director`: an ID and face
+            check matched to a current director on the company register. Nothing based on an email address may ever be added.
+        ovc_match:
+          type: string
+          enum: [automatic, reviewed]
+          description: '`reviewed` where a person at the VA settled an unclear match, such as a common name'
+        ovc_proposed:
+          type: object
+          description: From the agent's submission. Shown to the controlling party to approve. None takes effect by itself.
+          additionalProperties: false
+          required: [onboardingAgent, osp]
+          properties:
+            onboardingAgent: {$ref: '#/components/schemas/PartyId'}
+            osp: {$ref: '#/components/schemas/PartyId'}
+    WriteGrant:
+      type: object
+      description: |
+        Payload of the credential that an Onboarding Agent signs for a number VA. A JWS with ES256, `typ` set to
+        `ovc-write-grant+jwt`. The VA can use it until it expires, for example to file a corrected Vet.
+      additionalProperties: false
+      required: [iss, sub, aud, va, numbers, jurisdiction, iat, exp, jti]
+      properties:
+        iss: {$ref: '#/components/schemas/PartyId', description: The Onboarding Agent}
+        sub: {$ref: '#/components/schemas/ApId'}
+        aud: {$ref: '#/components/schemas/PartyId', description: The account service}
+        va: {$ref: '#/components/schemas/PartyId', description: The only party that may use it}
+        numbers: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '^(\+44[0-9]{9,10}|\+353[1-9][0-9]{6,8}|\+49[1-9][0-9]{4,10}|\+31[1-9][0-9]{8})$'}}
+        jurisdiction: {type: string, pattern: '^[A-Z]{2}$', description: 'The country of every number listed. Numbers from two countries need two grants'}
+        iat: {type: integer}
+        exp: {type: integer, description: At most 14 days after `iat`}
+        jti: {type: string, format: uuid, description: Recorded with each Vet filed under it}
+    NumberVetSubmission:
+      type: object
+      additionalProperties: false
+      required: [grant, vet]
+      properties:
+        grant: {type: string, description: JWS signed by the Onboarding Agent. Its payload follows `WriteGrant`}
+        vet: {type: string, description: JWS signed by the VA. Its payload follows `Vet`}
+    LogoVetSubmission:
+      type: object
+      additionalProperties: false
+      required: [vet, image]
+      properties:
+        vet: {type: string, description: JWS signed by the VA. Its payload follows `Vet`}
+        image: {type: string, contentEncoding: base64, contentMediaType: image/png, maxLength: 68268, description: The PNG that the Vet names by its digest}
+    Reader:
+      type: object
+      additionalProperties: false
+      required: [vceOs, sequence]
+      properties:
+        vceOs: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/PartyId'}, description: Empty when nobody may read}
+        sequence: {type: integer, minimum: 1, description: 'As in `State`. The store ignores one that is not higher than the last'}
+    Vet:
+      type: object
+      description: What the VA signs. It names the business and never the controlling party, so that evidence can be read without personal data.
+      additionalProperties: false
+      required: [iss, sub, subject, jurisdiction, iat, exp]
+      properties:
+        iss: {$ref: '#/components/schemas/PartyId'}
+        sub: {$ref: '#/components/schemas/ApId'}
+        legalName: {type: string, description: Always present on an identity Vet}
+        jurisdiction: {type: string, pattern: '^[A-Z]{2}$', description: 'ISO 3166-1 alpha-2. The VCE-O API requires it of every vet'}
+        subject:
+          oneOf:
+            - {const: identity}
+            - $ref: '#/components/schemas/Asset'
+        basis:
+          type: array
+          description: |
+            For a number or a logo, what the VA relied on. For a number: `numbering-record` if a record shows that the number is this business's (one
+            that shows only which provider holds the number is not enough by itself),
+            `provider-enquiry` if a provider that the VA asked confirmed that the business has it. For a logo: `trade-mark-register` if the VA found the business as
+            owner on a register, `owner-declaration` if the controlling party only declared that the business may use it.
+          items: {type: string, enum: [numbering-record, provider-enquiry, trade-mark-register, owner-declaration]}
+        support:
+          type: array
+          description: For a logo Vet, the digest of the stored logo. Signed with the Vet, so it cannot be swapped later
+          items: {$ref: '#/components/schemas/Digest'}
+        iat: {type: integer}
+        exp: {type: integer}
+    CallSigningCertificate:
+      type: object
+      required: [chain, notAfter, restsOn]
+      properties:
+        chain:
+          type: array
+          minItems: 2
+          items: {type: string}
+          description: |
+            PEM, AP certificate first. The AP certificate carries: the AP identifier in the subject
+            `organizationIdentifier`, and nothing about the VCE-O there; the VCE-O's Trust Registry identifier in a
+            dedicated non-critical extension; the permitted numbers in TNAuthList (RFC 8226); and, in the Enhanced
+            JWT Claim Constraints extension (RFC 9118), `rcd` in `mustInclude` with each permitted `rcd` object in
+            `permittedValues`. Where the approval names a logo that can be used, each permitted
+            `rcd` has its address in `icn`, which has no version (`versions.yaml`), and `rcdi` is in `mustInclude` with its permitted values (RFC 9795).
+            Each permitted object is written as RFC 8225 section 9 sets out, with names in Unicode NFC and
+            non-ASCII characters as UTF-8, not escaped. The PASSporT uses the same form, and the two are compared
+            byte for byte. The certificate lives no longer than the earliest Vet or authorisation expiry.
+        notAfter: {type: string, format: date-time, description: 24 hours after issue in the demonstrator}
+        restsOn: {type: array, items: {$ref: '#/components/schemas/Digest'}, description: The Vets behind the certificate}
+    Claim:
+      type: object
+      description: One person's claim on an account that somebody else holds. It says nothing about the claimant.
+      required: [startedAt, endsAt]
+      properties:
+        startedAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time, description: Seven days after `startedAt`. The claimant's passkey takes over then unless the holder objects}
+        code: false  # only the claimant ever sees it (`ClaimantView`)
+    ClaimantView:
+      type: object
+      required: [startedAt, endsAt]
+      properties:
+        startedAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        code: {type: string, pattern: '^[0-9]{6}$', description: 'Always present in a service that offers `admitClaimant`. For the claimant to read out to the holder, if the holder is to let them in. The holder is never shown it'}
+    ClaimAdmission:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string, pattern: '^[0-9]{6}$'}
+    NewPasskey:
+      type: object
+      required: [passkeyId, options, expiresAt]
+      properties:
+        passkeyId: {type: string, format: uuid}
+        options: {type: object, description: 'WebAuthn `PublicKeyCredentialCreationOptions` as JSON'}
+        expiresAt: {type: string, format: date-time}
+    EvidenceRead:
+      type: object
+      required: [digest, reader, at]
+      properties:
+        digest: {$ref: '#/components/schemas/Digest'}
+        reader: {$ref: '#/components/schemas/PartyId'}
+        at: {type: string, format: date-time}
+    Dispute:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, enum: [not-ours, wrong, out-of-date]}
+        text: {type: string, maxLength: 500, description: Written by the controlling party for the VA. It is never logged}
+    VetDisputed:
+      type: object
+      required: [apId, digest, at, reason]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        digest: {$ref: '#/components/schemas/Digest'}
+        at: {type: string, format: date-time}
+        reason: {type: string, enum: [not-ours, wrong, out-of-date]}
+        text: {type: string, maxLength: 500}
+    Proposal:
+      type: object
+      description: A complete approval of an OSP, for a controlling party to accept or refuse
+      additionalProperties: false
+      required: [role, party, numbers, names, expiresAt]
+      properties:
+        role: {const: osp}
+        party: {$ref: '#/components/schemas/PartyId'}
+        numbers: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+        names: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+        logo: {$ref: '#/components/schemas/Digest', description: The logo must already have a Vet for this AP}
+        expiresAt: {type: string, format: date-time}
+    AgentBusiness:
+      type: object
+      required: [apId, legalName, roleEndsAt, vets, proposals]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        legalName: {type: string}
+        roleEndsAt: {type: string, format: date-time, description: When this AP's approval of the agent ends}
+        vets: {type: array, items: {$ref: '#/components/schemas/VetSummary'}, description: 'Identity, name and logo Vets, and the number Vets filed under this agent''s own grants. The end date lets it renew in time'}
+        proposals: {type: array, items: {$ref: '#/components/schemas/Authorisation'}, description: 'Only what this agent proposed, including those since approved or ended'}
+    Account:
+      type: object
+      required: [apId, status, vets, authorisations]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        legalName: {type: string}
+        status: {type: string, enum: [active, suspended]}
+        identityVa: {$ref: '#/components/schemas/PartyId'}
+        vets: {type: array, items: {$ref: '#/components/schemas/AccountVet'}}
+        authorisations: {type: array, items: {$ref: '#/components/schemas/Authorisation'}}
+        claim: {$ref: '#/components/schemas/Claim', description: Present while a claim on this account is waiting}
+        passkeys:
+          type: array
+          description: Every passkey that can act for this AP. Nothing here names a person
+          items:
+            type: object
+            required: [passkeyId, label, addedAt, yours]
+            properties:
+              passkeyId: {type: string, format: uuid}
+              label: {type: string}
+              addedAt: {type: string, format: date-time}
+              yours: {type: boolean, description: False if it belongs to another controlling party}
+        notices:
+          type: array
+          description: What the holder has been told, newest first. The same text goes by email where the service has a mail server.
+          items:
+            type: object
+            required: [at, text]
+            properties:
+              at: {type: string, format: date-time}
+              text: {type: string}
+    Asset:
+      type: object
+      required: [type, value]
+      properties:
+        type: {type: string, enum: [number, name, logo]}
+        value: {type: string, description: 'E.164 number, trading name of up to 32 characters, or logo digest'}
+    VetSummary:
+      type: object
+      required: [digest, subject, va, status, expiresAt]
+      properties:
+        digest: {$ref: '#/components/schemas/Digest'}
+        subject:
+          oneOf:
+            - {const: identity}
+            - $ref: '#/components/schemas/Asset'
+        va: {$ref: '#/components/schemas/PartyId'}
+        status: {type: string, enum: [current, expired, revoked, on-notice]}
+        expiresAt: {type: string, format: date-time, description: The notice's deadline if the Vet is on notice and that comes first}
+    FlaggedVetSummary:
+      description: For the VA that signed the Vet and for the AP. Not in `State`, because it does not affect whether a call is signed
+      allOf:
+        - $ref: '#/components/schemas/VetSummary'
+        - type: object
+          properties:
+            nameAlsoInUse:
+              type: boolean
+              description: |
+                For a name Vet. True if another AP has a current Vet for the same name, ignoring case, when this reply is
+                made. It never says which AP.
+    AccountVet:
+      description: A Vet as the controlling party sees it
+      allOf:
+        - $ref: '#/components/schemas/FlaggedVetSummary'
+        - type: object
+          properties:
+            requestedBy: {$ref: '#/components/schemas/PartyId', description: 'For a number Vet, the Onboarding Agent whose write grant it was filed under'}
+            basis: {type: array, items: {type: string}, description: 'For a number or a logo Vet, what the VA relied on, as in `Vet`'}
+            dispute:
+              type: object
+              required: [at, status]
+              properties:
+                at: {type: string, format: date-time}
+                status: {type: string, enum: [open, answered, revoked]}
+                answer: {type: string, description: What the VA said when it stood by the Vet}
+    PasskeyChallenge:
+      type: object
+      required: [options, expiresAt]
+      properties:
+        options: {type: object, description: 'WebAuthn `PublicKeyCredentialRequestOptions` as JSON, with `userVerification` set to `required`'}
+        expiresAt: {type: string, format: date-time}
+    ApprovalRequest:
+      type: object
+      additionalProperties: false
+      required: [method, path, bodyDigest]
+      if: {properties: {path: {pattern: '/authorisations$'}}, required: [path]}
+      then: {required: [body]}
+      properties:
+        method: {const: POST}
+        path: {type: string, pattern: '^/aps/', description: 'Path of the request to approve, after the server address'}
+        bodyDigest: {$ref: '#/components/schemas/Digest', description: Of the exact bytes of the body that will be sent}
+        body: {type: string, description: 'The body itself, for `authorise` only. Refused if `bodyDigest` is not its digest'}
+    StatusEvent:
+      type: object
+      required: [event, byParty, reason]
+      properties:
+        event: {type: string, enum: [revoked, on-notice, notice-lifted]}
+        byParty: {$ref: '#/components/schemas/PartyId', description: 'The VA that signed the Vet, or the Jurisdictional Policy Administrator for a notice'}
+        reason: {type: string}
+        deadline: {type: string, format: date-time, description: The Vet expires then unless the AP is vetted again}
+      if: {properties: {event: {const: on-notice}}, required: [event]}
+      then: {required: [deadline]}
+    AuthorisationInput:
+      description: What the controlling party sends
+      allOf:
+        - $ref: '#/components/schemas/AuthorisationTerms'
+        - properties:
+            proposalId: {type: string, format: uuid, description: 'The proposal this settles. What counts is the terms sent here, which the page has shown'}
+        - required: [expiresAt]
+          if: {properties: {role: {const: osp}}, required: [role]}
+          then: {required: [numbers, names]}
+    AuthorisationTerms:
+      type: object
+      required: [role, party]
+      properties:
+        role: {type: string, enum: [onboarding-agent, osp]}
+        party: {$ref: '#/components/schemas/PartyId'}
+        numbers: {type: array, items: {type: string}, description: 'For an OSP. They may be from more than one country'}
+        names: {type: array, items: {type: string}}
+        logo: {$ref: '#/components/schemas/Digest', description: 'For an OSP: the one logo shown with every name in this approval. Without it, only names are shown'}
+        expiresAt: {type: string, format: date-time}
+    Authorisation:
+      description: |
+        One that is `proposed` from the identity VA's check names only the role and the party, and the controlling party adds the
+        rest. One that an Onboarding Agent proposed later is complete, so the controlling party accepts or refuses it.
+      if: {properties: {status: {const: active}}, required: [status]}
+      then: {$ref: '#/components/schemas/AuthorisationInput'}
+      allOf:
+        - $ref: '#/components/schemas/AuthorisationTerms'
+        - type: object
+          required: [authorisationId, status]
+          properties:
+            authorisationId: {type: string, format: uuid}
+            status: {type: string, enum: [proposed, active, ended]}
+            proposedBy: {$ref: '#/components/schemas/PartyId', description: 'The Onboarding Agent, if it came through `proposeAuthorisation`'}
+            accredited: {type: boolean, description: 'Whether the party is accredited now for this role. In `Account` only'}
+            vceO: {$ref: '#/components/schemas/PartyId', description: 'For an active approval of an OSP: the VCE-O it chose. Absent until it has. In `Account`, `State` and `listOwnApprovals` only'}
+            signedApproval:
+              type: string
+              description: |
+                For an OSP's approval, in the `State` given to the VCE-O it names, and nowhere else: a compact JWS whose payload follows
+                `SignedApproval` in `signed-approval.yaml`. The VCE-O passes it on unchanged. Its evidence digest does not cover it
+    VceOChoice:
+      type: object
+      additionalProperties: false
+      required: [vceO]
+      properties:
+        vceO: {$ref: '#/components/schemas/PartyId'}
+    AuthorisationChange:
+      type: object
+      required: [apId, sequence, authorisation]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        sequence: {type: integer, minimum: 1, description: As in `State`}
+        authorisation: {$ref: '#/components/schemas/Authorisation', description: 'The OSP''s own, `active` or `ended`. It never shows another party''s'}
+    State:
+      type: object
+      required: [apId, sequence, stateDigest, mayBrand, vets, authorisations]
+      properties:
+        apId: {$ref: '#/components/schemas/ApId'}
+        sequence: {type: integer, minimum: 1, description: Rises with every change to this AP, also across a closed account and the next one. Shows which of two states is newer}
+        stateDigest: {type: string, description: Changes whenever anything here changes}
+        mayBrand: {type: boolean, description: False unless the account is active and the identity Vet is current or on notice}
+        vets:
+          type: array
+          description: Every Vet of this AP, whatever its status, so that the VCE-O can tell a revoked one from a missing one
+          items:
+            allOf:
+              - $ref: '#/components/schemas/VetSummary'
+              - type: object
+                required: [usable]
+                properties:
+                  usable:
+                    type: boolean
+                    description: |
+                      True if a call may rest on this Vet now. The Vet and the identity Vet are each current or on notice.
+                      The CA and the VCE-O use no other Vet.
+        authorisations: {type: array, description: 'Active ones only and, for a VCE-O, only those that name it', items: {$ref: '#/components/schemas/Authorisation'}}

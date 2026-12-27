@@ -1,0 +1,14 @@
+{
+  "iss": "https://accounts.rcnx.example",
+  "iat": 1803894000,
+  "vceO": "https://vceo.example",
+  "terms": "eyJhcElkIjoiRVVJRDpHQkNILjAxMjM0NTY3IiwiYXV0aG9yaXNhdGlvbklkIjoiM2Y4YTFjNTItNmQwZS00YjdhLTljNDEtMmU1YjdkOWYwYTEzIiwib3NwIjoiaHR0cHM6Ly9wbGF0Zm9ybS5leGFtcGxlIiwibnVtYmVycyI6WyIrNDQyMDc5NDYwMTAxIl0sIm5hbWVzIjpbIkV4YW1wbGUgVHJhZGluZyJdLCJleHBpcmVzQXQiOiIyMDI3LTA2LTAxVDAwOjAwOjAwWiIsIm5vbmNlIjoiV1lWeE51d3ozUkJFaG5KS000THZWaDJ0T2RYSTlXUlVQWXFBX3FhMGtsTSJ9",
+  "passkey": {
+    "publicKey": "pQECAyYgASFYIDNWY4UmmoC12A7Mnfjkeh55I8ACXwTuwBfS45NOeS0UIlggHTaLnfI36pJgdGKSBV0SP2Xp5RqQksG-dRtwPuGel-w",
+    "rpId": "accounts.rcnx.example",
+    "origin": "https://accounts.rcnx.example",
+    "authenticatorData": "Bm4iww8Zw_00SD1bcNYLnHZCjsIXE5PWPmjWcHuNnjkFAAAAAw",
+    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUUFXSUE3MVB5SUZ4ZlBtY0x4dW52SzB6b1V5RDV0UkVfazltcGpZbWJtdyIsIm9yaWdpbiI6Imh0dHBzOi8vYWNjb3VudHMucmNueC5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+    "signature": "MEQCIG5OynlwP5-R4ls9Kmu0nrC0xDDYk6pedzDXyFraMyhBAiAhKJOAP8kDtAylnJRn2nOxIiPDtE7C7xtU9mk1TobmPA"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "iss": "https://vetter.example",
+  "aud": "https://accounts.rcnx.example",
+  "exp": 1803895500,
+  "nonce": "n-0S6_WzA2Mj",
+  "auth_time": 1803895140,
+  "email": "alex@example.com",
+  "ovc_company_number": "01234567",
+  "ovc_legal_name": "EXAMPLE TRADING LIMITED",
+  "ovc_control_basis": "registered-director",
+  "ovc_match": "automatic",
+  "ovc_proposed": {
+    "onboardingAgent": "https://platform.example",
+    "osp": "https://platform.example"
+  }
+}

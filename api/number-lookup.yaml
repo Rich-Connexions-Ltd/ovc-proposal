@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: OVC Number Lookup
+  version: 0.2.0
+  summary: Which operator serves a phone number.
+  description: |
+    Draft 0.1, 26 December 2026, for the MWC 2027 demonstrator. A proposal, not agreed by the OVC consortium.
+
+    A VCE-O gives the number called and gets the identifier of the serving operator. It then reads that operator's entry in the trust registry, which
+    says which VCE-Ts it uses. This service says nothing about VCE-Ts, names or calls.
+
+    **Serving operator** means the operator whose network delivers calls to that phone, in one country. It is not the group that owns it, and not a retail
+    brand that sells service on it. The answer is the operator's `id` in the trust registry, so that every party means the same one by it.
+    A lookup service turns whatever its own source gives, such as a mobile network code, into that identifier.
+
+    **Finding a lookup service.** It has the role `number-lookup` in the trust registry and an accreditation `number-lookup` for each country whose numbers it
+    answers for. The VCE-O finds it in the signed list that it holds. `GET /parties?subject=number-lookup&jurisdiction=GB` shows the same for +44. If there are several, the VCE-O chooses.
+    If there is none for the number's country, nobody is asked.
+
+    **Who may ask.** A caller whose certificate is on the trust registry with the role `vce-o`. Nobody else needs to.
+
+    **What the service learns.** That this VCE-O has a call to this number now. The request has no field for the calling number, the AP or the
+    OSP. The number is in the body and never in the address, because addresses are written to logs. The service keeps no number that it was asked about, and neither does the VCE-O.
+
+    **When there is no operator to go on.** The call goes ahead without the name. That is so for `not-known`, for any error, and when no answer comes within the
+    VCE-O's time limit. The VCE-O does not guess from how the number begins.
+
+    **A wrong answer** sends the announcement to a VCE-T of the wrong operator, which then learns of a call that is not for its network. The phone shows no
+    name, and the call itself is not affected: it is routed by the phone network and not by this answer.
+
+    The answer is not signed. The VCE-O relies on the connection, and on the service's entry in the trust registry. It asks for each call and does not reuse an answer.
+
+    The request takes its form from Telco Finder in GSMA OPG.10 (`POST /search` with `target.phoneNumber`), which also answers which operator a number is with.
+    It differs in the answer: Telco Finder gives an identifier of its own and the way to the operator's APIs. Here the identifier is the one
+    in the trust registry, whose entry says through which VCE-Ts calls are announced to the operator.
+servers:
+  - url: https://lookup.example/v0.21
+    description: The root in `endpoints.api` of the service's trust registry entry, and the version
+security: [{ecosystemParty: []}]
+paths:
+  /search:
+    post:
+      operationId: findOperator
+      summary: Find the operator that serves one number
+      description: Nothing is changed or kept, so it can be asked again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Search'}
+      responses:
+        '200':
+          description: The answer, also when no operator is known
+          headers:
+            Cache-Control: {description: Always `no-store`, schema: {const: no-store}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Found'}
+        '400': {$ref: '#/components/responses/Problem', description: The body is not a `Search`}
+        '403': {$ref: '#/components/responses/Problem', description: The caller is not on the trust registry as a VCE-O}
+        '422': {$ref: '#/components/responses/Problem', description: The service has no accreditation in force for the number's country}
+        '503': {$ref: '#/components/responses/Problem', description: The service cannot reach its source now}
+components:
+  securitySchemes:
+    ecosystemParty: {type: mutualTLS, description: Certificate matched to the party's entry in the trust registry}
+  responses:
+    Problem:
+      description: What went wrong. It never repeats the number
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Search:
+      type: object
+      additionalProperties: false
+      required: [target]
+      properties:
+        target:
+          type: object
+          additionalProperties: false
+          required: [phoneNumber]
+          properties:
+            phoneNumber: {type: string, pattern: '^\+[1-9][0-9]{6,14}$', description: 'The number called, in E.164 with its plus'}
+    Found:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [found, not-known], description: '`not-known`: the number is in a country that the service covers, and it knows no operator on the trust registry that serves it'}
+        operatorId:
+          type: string
+          pattern: '^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*$'
+          description: The operator's `id` in the trust registry. The VCE-O treats one that is not there with the role `operator` as `not-known`
+        basis:
+          type: string
+          enum: [number-range, porting-record]
+          description: |
+            How it is known. `number-range`: from a table of numbers, so a number that moved to another operator gets a wrong answer unless the table has it.
+            `porting-record`: from a source that follows moved numbers
+      if: {properties: {status: {const: found}}}
+      then: {required: [operatorId, basis]}
+      else: {properties: {operatorId: false, basis: false}}
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string, description: For a person}

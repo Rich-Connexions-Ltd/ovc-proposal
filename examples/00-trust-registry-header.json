@@ -1,0 +1,7 @@
+{
+  "alg": "ES256",
+  "typ": "ovc-trust-registry-v0.21+jwt",
+  "x5c": [
+    "MIIB…"
+  ]
+}

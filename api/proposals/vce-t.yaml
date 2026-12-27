@@ -1,0 +1,290 @@
+openapi: 3.1.0
+info:
+  title: OVC distributed trust – VCE-T API (proposal)
+  version: 0.7.2
+  summary: Endpoints hosted by a VCE-T and called by VCE-Os. A proposal by Rich Connexions to the OVC consortium.
+  description: |
+    Endpoints hosted by a Verifiable Communications Enabler – Termination (VCE-T). Every caller is a VCE-O.
+    Draft of 23 Dec 2026. A proposal for discussion; not a scheme standard.
+
+    The VCE-T is the validator for the terminating networks it serves, and carries liability to each of them never to present evidence it has not validated. It validates each call to the depth its network needs and delivers the result in the network's chosen delivery profile: a scheme adapter (for example brand registration and pre-announce for CAMARA Verified Caller, signed rich call data for BCID) or network verification (a validation result the network matches to the in-band PASSporT).
+
+    A network may list its VCE-Ts in the Trust Registry but need not. A network that lists none can still be reached through a VCE-O operated by the same party as its VCE-T, or through any VCE-O that has its own arrangement with that VCE-T.
+
+    Authority: the VCE-T checks the calling VCE-O's standing in the Trust Registry on every request (mutual TLS, keys from the Trust Registry), and may refuse traffic from any VCE-O on its own authority; refusals are reported to the scheme so a JPA can see a pattern.
+
+    The VCE-T calls back into the VCE-O (see the VCE-O API, tag Federation) to fetch evidence by digest, ask for the evidence behind an announced PASSporT, report registration results and send per-call reports. It follows the public delegation log directly.
+
+    Open points are marked with `x-open` where they arise.
+servers:
+  - url: https://vce-t.example.net/v1
+security:
+  - mtls: []
+tags:
+  - name: Capabilities
+  - name: Registration
+  - name: Call
+
+paths:
+  /capabilities:
+    get:
+      tags: [Capabilities]
+      summary: What this VCE-T's networks require
+      description: The authoritative copy is the VCE-T's Trust Registry entry; this endpoint mirrors it for convenience.
+      operationId: getCapabilities
+      responses:
+        '200':
+          description: Capabilities per network served
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NetworkCapabilities' }
+
+  /registrations:
+    post:
+      tags: [Registration]
+      summary: Register an AP's brand with a network ahead of the first call
+      description: |
+        Optional, for an AP that cannot accept a plain first call. By default registration is lazy: the first call request for the AP triggers it (see /call-requests). 
+        The request carries the AP's call-signing certificate, which holds the permitted names and numbers. The VCE-T checks the chain, the dates, that the issuer is a Wallet Provider listed in the Trust Registry, and that the VCE-O named in the certificate is the one calling, then registers with its network. It fetches the evidence by digest where its network asks for more, where the certificate lists digests in place of names, or where the status is on_notice and its network treats such vets differently.
+        One registration covers one certificate. An AP with several certificates has one registration for each.
+        Usually asynchronous: the VCE-T answers 202 and later posts the result to the VCE-O.
+        On sticky-routing networks the VCE-O sends this to one VCE-T per AP only.
+      operationId: register
+      x-open: Whether a VCE-T can force-register an AP when the bound VCE-T has failed – unknown until tested with real implementations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationRequest' }
+      responses:
+        '201':
+          description: Registered at once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '202':
+          description: Accepted; result follows by callback to the VCE-O
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '409': { description: AP already registered with this network through another VCE-T }
+        '422': { description: 'The certificate was rejected: its chain, dates or issuer failed, or it names a different VCE-O from the caller.' }
+
+  /registrations/{registrationId}:
+    parameters:
+      - name: registrationId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Registration]
+      summary: Registration state
+      operationId: getRegistration
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+    delete:
+      tags: [Registration]
+      summary: Withdraw a registration
+      description: Used when the AP moves VCE-T or leaves the scheme. Revocation does not use this; it is a new digest.
+      operationId: withdraw
+      responses:
+        '204': { description: Withdrawn from the network }
+
+  /registrations/{registrationId}/digest:
+    parameters:
+      - name: registrationId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Registration]
+      summary: Push a new digest (where push is the agreed method)
+      description: |
+        Covers updates, revocation and JPA notices alike. The status says what kind of change it is. On revoked or expired the VCE-T withdraws the network registration. Otherwise it updates the registration from the certificate, when one is sent, and fetches the new material where it needs more than the certificate and status give it. A certificate sent here replaces the one it held.
+        Whether changes are pushed here or pulled by the VCE-T (GET /evidence/{digest} at the VCE-O, at an agreed interval) is agreed between VCE-O and VCE-T. Either way a revocation must take effect within the scheme's maximum time.
+        Where the network activates display on registration alone, the VCE-T confirms that it holds the new digest, and the VCE-O treats revocation as complete only then.
+      operationId: pushDigest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [digest, status]
+              properties:
+                digest: { $ref: '#/components/schemas/Digest' }
+                status: { $ref: '#/components/schemas/EvidenceStatus' }
+                certificate: { $ref: '#/components/schemas/CertificateChain', description: 'Sent whenever the certificate has been reissued, including when one name or number is revoked and others remain. Omitted when everything is revoked.' }
+      responses:
+        '200':
+          description: Acknowledged and applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '202': { description: Acknowledged; network update in progress }
+        '422': { description: 'The certificate was rejected; the registration keeps its previous state unless the status is revoked or expired.' }
+
+  /call-requests:
+    post:
+      tags: [Call]
+      summary: Announcement of a call
+      description: |
+        The VCE-O announces the call before returning the PASSporT to the OSP. The announcement carries the OVC PASSporT (the same artefact the OSP carries in band), a currency statement signed by the VCE-O over the current evidence digest and the PASSporT digest, and the evidence digest.
+        The VCE-T always checks, from cached material, the PASSporT signature against the AP's call-signing certificate, the certificate chain, the numbers and rcd values the certificate permits, that the VCE-O named in the certificate is the one announcing, the delegation (including any call reason) and the currency statement, and that the PASSporT has not been used before. The certificate's claim constraints are a non-critical extension (RFC 9118), so the VCE-T must apply them itself: a PASSporT that breaks them is rejected and nothing in it is used. Where the RCD claims are all its network needs, the first call can populate the network and proceed. Where the network needs more, the VCE-T asks the VCE-O for the evidence behind this PASSporT (VCE-O API, GET /passports/{passportDigest}/evidence).
+        The cache trusts its contents until invalidated and refreshes on use: if the digest differs from the cached copy, the VCE-T still checks against that copy and queues a refresh; queued refreshes are processed in batches every few seconds. Cached material is invalidated on a cycle of days, and at once by a pushed revocation, suspension or new digest, or a withdrawal in the delegation log. Only a miss (no copy held) needs a fetch first; if it cannot complete in time, the VCE-T presents nothing and the call goes plain.
+        Where its network requires registration and the AP is not yet registered there, the first announcement triggers registration (lazy registration). If the network's approval is outstanding, the VCE-T reports plain_approval_pending, calls go ahead plain while the network decides whether to admit the AP, and the VCE-O tells the AP why.
+        The VCE-T then delivers the validated result in its network's delivery profile. Where its capability entry says it returns header material, it answers 200 with that material and the VCE-O waits for it; otherwise it answers 202 at once and reports the outcome later per PASSporT. Where its network requires a signature from a party it trusts, the VCE-T may re-sign the RCD claims under its own credentials, on the strength of the OVC evidence, and carries the liability for what it signs.
+        Where the call must pass through a particular gateway (for example so that a particular party can sign it), the VCE-T also returns a route directive naming that gateway by its Trust Registry identifier. It may direct only to gateways listed in its directedRouting capability.
+      operationId: requestCallMaterial
+      x-open: Whether any profile may hold the call alert briefly for evidence in flight, and whether evidence arriving during ringing may upgrade the display.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VceCallRequest' }
+      responses:
+        '200':
+          description: Header material, any route directive and outcome (VCE-Ts whose capability entry says they return header material)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VceCallResponse' }
+        '202':
+          description: Announcement accepted; outcome follows in the per-call report
+        '403':
+          description: This VCE-T refuses traffic from the calling VCE-O
+        '422':
+          description: The PASSporT or its certificate failed a check; the call goes plain
+
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: VCE-Os, with keys listed in the Trust Registry.
+
+  schemas:
+    PartyId:
+      type: string
+      description: Identifier of a scheme participant as listed in the Trust Registry.
+    Digest:
+      type: string
+      description: SHA-256 of the canonical vetted material, base64url.
+      pattern: '^[A-Za-z0-9_-]{43}$'
+    EvidenceStatus:
+      type: string
+      enum: [vetted, on_notice, expired, revoked]
+      description: Status of the AP's vetted material as a whole at this digest, as in the VCE-O API's EvidenceBundle. A certificate cannot show a later revocation or JPA notice, so the status is sent beside it.
+    CertificateChain:
+      type: array
+      minItems: 1
+      description: The AP's call-signing certificate first, then any intermediates. Each is base64 DER, as in x5c (RFC 7515). The scheme root is left out.
+      items: { type: string }
+    CallId:
+      type: string
+      description: Call ID – the digest of the call's OVC PASSporT, prefixed with the issuing VCE-O's Trust Registry identifier.
+    E164:
+      type: string
+      pattern: '^\+[1-9][0-9]{6,14}$'
+
+    NetworkCapabilities:
+      type: object
+      required: [network, deliveryProfile, preRegistration, activationByRegistration, stickyRouting, returnsHeaderMaterial]
+      properties:
+        network: { type: string }
+        deliveryProfile: { type: string, enum: [scheme_adapter, network_verification], description: 'The form the network chose, as recorded in its own Trust Registry entry alongside the VCE-Ts it lists; where it lists none, as the network told its VCE-T.' }
+        returnsHeaderMaterial: { type: boolean, description: 'The VCE-T supplies header material or a route directive for the OSP, so the VCE-O waits for its answer before returning the PASSporT.' }
+        preRegistration: { type: boolean, description: 'Brands must be registered, and may need approval, before display.' }
+        activationByRegistration: { type: boolean, description: 'Registration alone switches on display, with no per-call step. Revocation then needs acknowledgement.' }
+        stickyRouting: { type: boolean, description: The network rejects registration of the same party through different VCE-Ts. }
+        evidenceFormats:
+          type: array
+          items: { type: string }
+        latencyBudgetMs: { type: integer }
+        directedRouting:
+          type: array
+          description: Gateways this VCE-T may direct calls to for this network, and why. Published so directives are predictable and auditable.
+          items:
+            type: object
+            required: [gateway, strength]
+            properties:
+              gateway: { $ref: '#/components/schemas/PartyId' }
+              strength: { type: string, enum: [required, preferred] }
+              reason: { type: string }
+
+    RegistrationRequest:
+      type: object
+      required: [apId, network, digest, status, vceO, certificate]
+      properties:
+        apId: { type: string }
+        network: { type: string }
+        digest: { $ref: '#/components/schemas/Digest' }
+        status: { $ref: '#/components/schemas/EvidenceStatus' }
+        certificate: { $ref: '#/components/schemas/CertificateChain' }
+        vceO: { $ref: '#/components/schemas/PartyId', description: The AP's home VCE-O. }
+        resultCallback: { type: string, format: uri }
+
+    Registration:
+      type: object
+      required: [registrationId, state]
+      properties:
+        registrationId: { type: string }
+        network: { type: string }
+        state: { type: string, enum: [pending, accepted, rejected, stale, withdrawn] }
+        acknowledgedDigest: { $ref: '#/components/schemas/Digest' }
+        reason: { type: string }
+
+    VceCallRequest:
+      type: object
+      required: [callId, passport, currencyStatement, calling, called, time, apId, digest]
+      properties:
+        callId: { $ref: '#/components/schemas/CallId' }
+        passport: { type: string, description: 'The compact OVC PASSporT for this call, signed by the VCE-O under the AP call-signing certificate (see the VCE-O API, schema OvcPassport).' }
+        currencyStatement: { type: string, description: 'JWS by the VCE-O over the current evidence digest and the PASSporT digest.' }
+        calling: { $ref: '#/components/schemas/E164' }
+        called: { $ref: '#/components/schemas/E164' }
+        network: { type: string, description: Network the called number resolved to. }
+        time: { type: string, format: date-time }
+        apId: { type: string }
+        digest: { $ref: '#/components/schemas/Digest' }
+        certificate: { $ref: '#/components/schemas/CertificateChain', description: 'Sent when the AP is not yet registered through this VCE-T, or its certificate has changed. The PASSporT must verify against it.' }
+        brand: { type: string }
+        callReason: { type: string }
+
+    VceCallResponse:
+      type: object
+      required: [callId, outcome, headers]
+      properties:
+        callId: { $ref: '#/components/schemas/CallId' }
+        outcome:
+          type: string
+          enum: [branded, plain_refresh_pending, plain_approval_pending, plain_no_evidence]
+        headers:
+          type: array
+          items:
+            type: object
+            required: [name, value]
+            properties:
+              name: { type: string }
+              value: { type: string }
+        route: { $ref: '#/components/schemas/Route' }
+
+    Route:
+      type: object
+      description: |
+        Routing directive from the VCE-T, for when the call must pass through a particular gateway (for example so that a particular party can sign it).
+        The gateway is named by its Trust Registry identifier, never by a raw address; the VCE-O resolves it in the Trust Registry and follows directives only to gateways listed in this VCE-T's directedRouting capability.
+        The OSP routes accordingly, or, where the OSP has handed routing to another party, that party follows it.
+      required: [gateway, strength]
+      properties:
+        gateway: { $ref: '#/components/schemas/PartyId' }
+        strength:
+          type: string
+          enum: [required, preferred]
+          description: required – the call is branded only via this gateway; otherwise it goes plain by its normal route. preferred – branding works either way.
+        reason: { type: string, description: 'Why, e.g. signing by a particular party' }
+        sticky: { type: boolean, description: On sticky-routing networks the directive is recorded with the AP's VCE-T binding and replicated to backups. }

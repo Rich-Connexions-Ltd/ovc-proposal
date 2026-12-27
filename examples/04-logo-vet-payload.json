@@ -1,0 +1,17 @@
+{
+  "iss": "https://vetter.example",
+  "sub": "EUID:GBCH.01234567",
+  "subject": {
+    "type": "logo",
+    "value": "sha256-n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg"
+  },
+  "jurisdiction": "GB",
+  "basis": [
+    "trade-mark-register"
+  ],
+  "support": [
+    "sha256-n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg"
+  ],
+  "iat": 1803895200,
+  "exp": 1835431200
+}

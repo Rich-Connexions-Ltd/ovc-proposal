@@ -1,0 +1,5 @@
+{
+  "role": "onboarding-agent",
+  "party": "https://platform.example",
+  "expiresAt": "2027-06-01T00:00:00Z"
+}

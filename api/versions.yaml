@@ -1,0 +1,63 @@
+openapi: 3.1.0
+info:
+  title: OVC Demonstrator Versions
+  version: 0.1.0
+  summary: What a version number means, and how to ask a service which versions it has.
+  description: |
+    Draft 0.1.0, 27 December 2026, for the MWC 2027 demonstrator.
+
+    **One number covers all our definitions together,** so a company has one question to answer: which version does it use? It is in the address, after the root and before the
+    operation, such as `https://vceo.example/v0.21/calls`. The version is `v0.21` now. Each definition also has a number of its own at its head, which counts its drafts and is in no address.
+
+    | Has the version in its address | Has not |
+    |---|---|
+    | Every operation in the definitions beside this file and in `proposals/`, and every webhook | `/versions` itself |
+    | | `/activate`, `/activate/return` and `/activate/passkey`, the first sign-in, which a browser opens |
+    | | `/certificates` and `/logos` at a VCE-O: what `x5u`, `icn` and `logoUrl` point at |
+    | | CAMARA's APIs, whose addresses are CAMARA's, and a VA's `oidcIssuer` |
+
+    A certificate and a signed call hold the address of a logo, and a signed call that of its certificate. A signature covers each address, so none can be changed later, and one certificate has to do
+    for receivers of every version.
+
+    **Version 0.21 is in development.** That promises nothing. A change that breaks a caller still goes into it, and every company on the trust registry is told first.
+
+    **What can be added without a new version.** A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a
+    new member there, or a new operation, breaks nobody. This does not hold for a request, or for a signed message such as a Vet, a write grant, a signed approval or a currency statement.
+    There a member that is not in the definition is a reason to refuse. The signed list of the trust registry has a rule of its own (`trust-registry.yaml`).
+
+    **The addresses from before.** Every service that had another address before 0.21 answers there too, with the same messages. Only the trust registry's list and its search differ between the two.
+servers:
+  - url: https://accounts.rcnx.example
+    description: The root of any service, as in `endpoints.api` of its trust registry entry
+paths:
+  /versions:
+    get:
+      operationId: getVersions
+      summary: Read which versions this service has
+      description: |
+        Every service that Rich Connexions runs for the demonstrator answers this, and so do its stand-ins for a VA, a VCE-T and a lookup service. Another company needs it only once it serves
+        two versions. The caller need not be on the trust registry. A service that only parties connect to can still ask for a certificate, and then takes any.
+      security: []
+      responses:
+        '200':
+          description: The versions
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Versions'}
+components:
+  schemas:
+    Versions:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [version, status]
+            description: Later there may be more members, such as the day on which a version ends. Leave out one that you do not know
+            properties:
+              version: {type: string, pattern: '^v[0-9][0-9A-Za-z.-]*$', description: As it stands in the address and in `versions` on the trust registry}
+              status: {type: string, description: '`development`: breaking changes still go into it. It is the only one so far. Take one that you do not know to promise nothing'}
+              definitions: {type: string, format: uri, description: Where a person can read the definitions}

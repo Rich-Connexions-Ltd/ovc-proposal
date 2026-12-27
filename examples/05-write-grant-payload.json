@@ -1,0 +1,13 @@
+{
+  "iss": "https://platform.example",
+  "sub": "EUID:GBCH.01234567",
+  "aud": "https://accounts.rcnx.example",
+  "va": "https://numbers.example",
+  "numbers": [
+    "+442079460101"
+  ],
+  "jurisdiction": "GB",
+  "iat": 1803895200,
+  "exp": 1805104800,
+  "jti": "b51d7c0e-94f2-4f0a-8a37-6c1e2d9b7f10"
+}

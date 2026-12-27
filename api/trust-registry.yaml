@@ -1,0 +1,540 @@
+openapi: 3.1.0
+info:
+  title: OVC Demonstrator Trust Registry
+  version: 0.18.0
+  summary: The signed list of who takes part, what each may do and which keys are theirs.
+  description: |
+    Draft 0.18.0, 27 December 2026, for the MWC 2027 demonstrator. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
+    beside it, unchanged, and is defined in `earlier/trust-registry-0.17.yaml`. In the new form an entry says which versions a party serves, a reader leaves out what it does not know
+    unless it is marked, and the role `wallet-provider` is called `call-signing-ca`. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
+    the form of the signed list, so a reader of draft 0.14 refuses a list of draft 0.15, and the other way round. Draft 0.14 lets a company join with a form as well as a file, and adds the role `joining-service` for the service with that form. A reader that checks roles against an earlier draft refuses a list with that role. Draft 0.13 puts the CA and the key that signs this list under one root. The list carries its
+    signer's certificate, and what it says about the parties does not change form. Draft 0.12 tells each party when there is a new list (`trustRegistryChanged`) and answers 304 to a reader
+    that already holds the current one. The form of the signed list does not change. Draft 0.11 has a VCE-O accredited for the country of the company, not of the
+    number, and each VCE-T say whether it accepts VCE-Os from elsewhere (`foreignVceOs`). That changes the form of the signed list. Draft 0.10 drops the role `range-holder`, and an OSP needs no signing key,
+    because neither signs anything now. A list that still has a range holder is refused. Draft 0.9.3 requires a signing key of the account service, which now signs approvals. Draft 0.9.2 says that an identity VA accepts a listed certificate as well as a token. Draft 0.9.1 says that an Onboarding Agent can have a webhook address. Draft 0.9 defines the file with which a company joins (`JoiningFile`).
+    The form of the signed list does not change. Draft 0.8 says which numbers each terminating network serves and which VCE-Ts
+    it uses (`network`). That changes the form of the signed list, so a reader of draft 0.7 refuses a list of draft 0.8. Draft 0.7 adds German and Dutch numbers. Draft 0.6 added a search (`findParties`). Draft 0.5 gave every party a name and accredits Onboarding
+    Agents, OSPs and VCE-Os as well as VAs, each with an end date. The registry stands in for the GSMA-rooted Trust Registry that
+    the VCE-O and VCE-T API proposals assume. Rich Connexions signs it for the demonstrator only: a company that runs
+    a service should not also decide who is trusted.
+
+    **The list is one signed file.** It is a JWS in compact form, signed with ES256, whose payload follows
+    `TrustRegistry`. Its header follows `ListHeader` and carries the signer's certificate. The signing key stays in a key vault, which signs and never gives it out.
+    Each party gets the root's certificate from Rich Connexions directly, not from this address, so whoever hosts the
+    file cannot change it unnoticed.
+
+    **One root above the CA and this list.** The root certifies the Call-Signing CA and the key that signs this list. The root is a CA too, so it is always called the root, or Root CA. "The CA" is the Call-Signing CA. A reader holds one or more roots, each
+    with the address of its list of revoked certificates (`getRevokedCertificates`). The root here is the demonstrator's own. It stands in for a GSMA root and is
+    not one. It has the structure that we expect of one.
+
+    Leading to the root is not enough, because a root like the one for eSIMs also certifies companies that have nothing to do with calls. A certificate therefore says what it is for, with
+    one of these identifiers in its `certificatePolicies` extension (RFC 5280). Both are temporary, so keep them in settings.
+
+    | Purpose | Identifier | In |
+    |---|---|---|
+    | Signing calls | `2.25.152158540317708001564378864431250567115` | the CA's certificate, and every call-signing certificate it issues |
+    | Signing this list | `2.25.201436485424896949670326683727079546747` | the certificate of the key that signs this list |
+
+    **How this list is checked**
+    1. Take the one certificate in `x5c`. A root that you hold must have signed it directly. A certificate from the Call-Signing CA is refused here, so the CA cannot appoint a
+       signer of this list.
+    2. It must have the identifier for signing this list, be in date, not be a CA's certificate and not be on the root's list of revoked certificates.
+    3. Its key must verify the signature. Then check the form of the list itself, its dates, that it is no older than the one you hold, and that no two entries share an identifier,
+       certificate or signing key. If any of this is wrong, refuse the whole list.
+    4. Take each entry by itself. If its `mustUnderstand` names something that you do not know, skip the entry.
+    5. Leave out of the entry what you do not know: each member, at any depth, each role, and each accreditation for a job that you do not know. Leave out also `network`, `foreignVceOs`
+       or `issuingCertificates` if the role that it goes with is not left. None of this gives the party anything.
+    6. Check what is left against `Party`, and that each day in it exists and each key is on its curve. Skip an entry that does not fit, or that has no role left. Use the others, and tell
+       the people who run your system which one you skipped and why. The entry may be right and your definition out of date.
+
+    The list itself and its header follow the same rule. Leave out a member that you do not know, but refuse the whole list if its `mustUnderstand`, or `crit` in the header (RFC 7515), names
+    one that you do not know.
+
+    `Party` and `TrustRegistry` below say what may be signed today, so they allow nothing more. Do not check an entry against them before you have done steps 4 and 5.
+
+    **What must be understood.** `mustUnderstand` in an entry names each member in it that limits what the party may do and that is not in draft 0.18 of this definition. A member inside another is written
+    with a slash and without its place in a list, such as `accreditations/onlyFor`. Whoever signs has to mark each such member. A limit that is not marked is one that older readers do not keep.
+
+    **What skipping an entry means**
+    - Use no part of it.
+    - Treat the party as not on the list, also where another entry or a message names it. It has not been taken off, though, so do nothing on that ground that you cannot undo.
+    - Count its identifier, certificates and keys, as far as you can read them, in the check that nothing is in two entries. The same goes for whatever you leave out of an entry that you use.
+    - If the entry is your own, stop acting under it until you can read it. You would otherwise miss a limit that others hold you to.
+
+    Whoever signs the list skips nothing, and signs no list with an entry that does not fit.
+
+    A reader that was given the public key of the signer, before draft 0.13, may go on checking with that key alone. It stops working when the key changes.
+
+    **Two lists.** Both are made from the same parties, signed at the same moment and have the same `iat`, so a party that is taken off leaves both at once.
+
+    | List | Address | `typ` in the header | Defined in |
+    |---|---|---|---|
+    | new | `/v0.21/trust-registry` | `ovc-trust-registry-v0.21+jwt` | this file |
+    | old | `/v0.1/trust-registry` | `ovc-trust-registry+jwt` | `earlier/trust-registry-0.17.yaml` |
+
+    - A reader takes the one that it was built for, and refuses a list with another `typ`.
+    - The old list keeps its form and the role `wallet-provider`. An address in it stays as it is for as long as the party stays at the same root, and the party answers there.
+    - A party that joins with `versions`, or moves to another root, is in the old list with the version in its address, so an old reader can still call it.
+    - Whatever the old form cannot say is left out of the old list. If it is marked in `mustUnderstand`, the whole entry is left out there.
+    - `findParties` answers at each of the two addresses from the list with the same version.
+    - The old list stays until every company that reads it has said that it has moved.
+
+    **How a caller is identified**
+    1. Take the client certificate from the mutual TLS connection.
+    2. Compute the SHA-256 thumbprint of its DER bytes and find the entry that lists it. No entry, no access.
+    3. Refuse it outside its own dates.
+    4. The entry gives the caller's identifier and roles. The API being called says which role it needs.
+
+    Who issued the certificate, and the names inside it, do not matter. A self-signed certificate will do. A party
+    therefore sends each new certificate to Rich Connexions before using it, and lists the old and new ones together
+    during the change. The alternative, trusting any certificate from a named issuer, would spare that step but needs
+    a rule for which name inside a certificate identifies the party.
+
+    **How a signature is checked.** A Vet, a write grant, a signed approval or a currency statement counts only if a key in
+    `signingKeys` of the entry named by its `iss` verifies it. A Vet also needs an accreditation in that entry for the
+    Vet's subject type and jurisdiction.
+
+    **How a company joins.** It opens a link that Rich Connexions gives it, creates a passkey and fills in a form, or it sends one file. Either way the
+    result follows `JoiningFile` and holds nothing secret. Staff, acting as the
+    Jurisdictional Policy Administrator, enter the company and decide its roles, jobs, countries and last day. Its entry gets the thumbprint of
+    each certificate, `until` and `grantedBy`, and the list is signed again. The company is on the list when
+    `getTrustRegistry` stops answering 403. If its entry has a webhook address, `trustRegistryChanged` tells it that there is a new list.
+
+    **How a company changes its entry.** On its own pages it can give a new webhook address, which takes effect without staff. Everything else, also taking that address off, waits until staff
+    confirm it. A new certificate or key is listed beside the old one, so that nothing stops during the change. A company that joined with a file and has no
+    sign-in sends a new file.
+
+    A company that is taken off the list and entered again under the same identifier finds its approvals as they were. While it was off, its calls connected without
+    the name and nothing was sent to it, so an OSP should then read `listOwnApprovals`.
+
+    **A listing is not proof of identity.** The demonstrator's registry does not verify who a joining company is. The certificate and the key in
+    the entry are needed because every service knows a caller by the one and checks its signatures with the other.
+
+    **Accreditation.** Each one names a job, a country, its last day and the Jurisdictional Policy Administrator that granted it.
+    The administrator's name is a statement by Rich Connexions, which signs the list. It carries no signature of its own, so the
+    demonstrator does not prove that an administrator granted anything. Parties that nobody chooses have no accreditation.
+
+    | Job | The country that counts |
+    |---|---|
+    | `number`, `osp`, `number-lookup` | that of the number: +44 is GB, +353 is IE, +49 is DE, +31 is NL |
+    | `identity`, `name`, `logo`, `onboarding-agent`, `vce-o` | that of the company |
+
+    So a UK company's German number needs a number VA and an OSP accredited in Germany. The VCE-O that signs its calls needs nothing there. Jersey, Guernsey and the Isle of Man share
+    +44 and count as GB.
+
+    **A VCE-O from another country.** A Jurisdictional Policy Administrator accredits VCE-Os to serve the companies registered in its own country, and has to see that
+    there are robust ones. That bans nobody from serving a company elsewhere. An OSP may choose a VCE-O that is not accredited in the company's
+    country, and then:
+    - the account service and the CA check only that the VCE-O has an accreditation in force, from any administrator;
+    - the VCE-O decides whether to support the company;
+    - a VCE-T may refuse what it signed. The account service and the CA do not, on this ground. The VCE-T's entry says so in `foreignVceOs`, so that the OSP can see it first.
+
+    A refused call connects without the name. A company's name may therefore show on one network and not on another. A company's country is the
+    two letters after `EUID:` in its identifier.
+
+    **When an accreditation ends.** It ends with its last day, in UTC, without a new list. Withdrawing it earlier needs a new list.
+    - A VA can file nothing new. Vets already filed stand until their own end dates. Ending them would strip the name from every
+      business that VA ever checked.
+    - An OSP, Onboarding Agent or VCE-O stops at once, because it acts on every call or request.
+
+    **How a call-signing certificate's issuer is checked.** The Call-Signing CA checks the vets of a business and issues the certificate that its calls are signed with. Its role in this list has the
+    value `call-signing-ca`. The VCE-O and VCE-T proposals call it a Wallet Provider. The certificate that signed a call-signing certificate must be listed in
+    `issuingCertificates` of an entry with the role `call-signing-ca`. A root that the VCE-T holds must have signed the issuer's certificate directly and not have revoked it, and that certificate and the
+    call-signing certificate must both have the identifier for signing calls. The dates and limits are checked as well, as the VCE-T API proposal says.
+    The root says that a CA may exist, and this list says that it takes part here. A CA needs both.
+
+    **A VCE-O that issues its own certificates.** One entry may have both roles, `vce-o` and `call-signing-ca`. A certificate from it that names it as the VCE-O is its own word that
+    the name and number were vetted. So before a VCE-T shows the name, it fetches the vets from that VCE-O (`GET /evidence/{digest}` or `GET /passports/{passportDigest}/evidence` in
+    `proposals/vce-o.yaml`) and checks them itself:
+    - They cover the company, the calling number and the name of this call. A logo that no vet covers is left out.
+    - Each is about this business, in date, and signed with a key that this list gives for the vetter, which was accredited for that job and country when it signed.
+    - Vets fetched for an earlier call may be used again while the evidence digest in the currency statement stays the same. They are compared with the name and number of every call,
+      because the VCE-O works out the digest and could leave it as it was when it adds a name.
+
+    If the vets do not cover the call, or do not come within the time that the VCE-O waits for the VCE-T, the call goes ahead without the name. The first call of a business through such a
+    VCE-O therefore takes one more request. The VCE-T has only the VCE-O's word that no vet was revoked.
+
+    The address of such an entry serves `proposals/vce-o.yaml`, and `issueCertificate` is its own affair. A company that is both, or two of one group, are one entry here. This list
+    cannot show that two entries belong to one group, so whoever enters them has to see to it. The demonstrator's CA and VCE-Os are the exception: Rich Connexions runs them all and lists them
+    apart, so that they show how independent companies work together.
+
+    **Finding a party and connecting to it.** A party that needs, say, a number VA accredited in Germany asks
+    `GET /parties?subject=number&jurisdiction=DE` and connects to the party in an entry it gets back. The entry does not
+    name the definition that the party serves. The party's role or job does:
+
+    | Role or job | The party serves | Also needs |
+    |---|---|---|
+    | `va` for `number` | `number-vet-request.yaml` | |
+    | `va` for `identity`, `name` or `logo` | `vet-request.yaml` | nothing, or an access token if the VA insists on one |
+    | `vce-o` | `proposals/vce-o.yaml` | |
+    | `vce-t` | `proposals/vce-t.yaml` | |
+    | `number-lookup` | `number-lookup.yaml` | |
+    | `operator` | nothing here. Its VCE-Ts know the address at which it serves `third-party/camara-*-0.1.0.yaml` | an access token from the operator |
+    | `call-signing-ca` | `issueCertificate` in `account-and-evidence-store.yaml` | |
+    | `account-service`, `evidence-store` | their own operations in `account-and-evidence-store.yaml` | |
+    | `management-page`, `joining-service` | not published, because they serve the demonstrator alone | |
+
+    An OSP or Onboarding Agent serves no API, only webhooks. Any party with a certificate may have a webhook address, and is then sent `trustRegistryChanged` there. The registry finds a party and does not issue tokens. A VA that vets both
+    identities and numbers can serve both under one root, because their paths differ. No example party does both.
+
+    **The address to call.** `endpoints.api` and `endpoints.webhooks` are roots, and `versions` says which versions the party serves there and takes messages in. The address is the root, the version and the path of the operation:
+
+    | To call | Address |
+    |---|---|
+    | `requestCall` at a VCE-O with the root `https://vceo.example` | `https://vceo.example/v0.21/calls` |
+    | `createBrand` at an identity VA with the root `https://vetter.example` | `https://vetter.example/v0.21/rcsva/v1/brands`, because NG.131 ends every address in `/rcsva/v1` |
+    | `stateChanged` at a VCE-O with webhooks at `https://vceo.example/webhooks` | `https://vceo.example/webhooks/v0.21/stateChanged` |
+
+    - Use the newest version that both sides know. If they share none, do not call.
+    - One version number covers all the definitions together. `versions.yaml` says what a version means and how to ask a service which ones it has.
+    - This holds for the VCE-O and VCE-T proposals too. The `/v1` under `servers` in those two files is only an example.
+    - **An entry without `versions` has whole addresses.** Add only the path of the operation. A company that joined before there were versions is called in this way, exactly as before.
+    - `oidcIssuer` never gets a version.
+
+    **Which operator serves a number, and through which VCE-T.** An entry with the role `operator` is one serving operator in one country: the one whose network
+    delivers the call. It is not the group that owns it, and not a retail brand that sells service on it. An operator with networks in two countries has two entries.
+    Its `network` field says which VCE-Ts it uses, and nothing here says which numbers it serves. For each call that it signs a VCE-O:
+    1. asks a party with the role `number-lookup` which operator serves the number called (`findOperator` in `number-lookup.yaml`). The answer is that operator's identifier in this list;
+    2. reads in the signed list that it holds which VCE-Ts that operator uses, and chooses one by its own logic. It passes over one that has no entry with the role `vce-t`, or that would refuse it (`foreignVceOs`).
+
+    If the lookup names no operator on this list, or the operator uses no VCE-T, nothing is announced and the call goes ahead without the name.
+
+    The second step sends no request, so whoever hosts this list learns nothing about calls. The first does: the lookup service learns which VCE-O has a call to which number, and when.
+
+    An operator needs no certificate, key or address here, because no party but its VCE-T connects to it. Its address and its access token are between those two. The
+    operator names its VCE-Ts, and a VCE-T cannot put itself on an operator's entry.
+
+    The identifier of the operator is also the value of `network` in the VCE-O and VCE-T APIs.
+
+    **The answer to a search is not signed.** It is a convenience, and the signed list is the authority. Before a caller connects or relies
+    on an accreditation, it checks the entry against the signed list with the same `iat`. Otherwise whoever runs the search
+    could send it to an impostor.
+
+    **Keeping it current**
+    - Each reader fetches the list with `getTrustRegistry` at start and at least every five minutes, so removing a party takes effect within
+      five minutes. That holds for a party without a webhook address, and when a message is lost.
+    - A party with a webhook address is also told at once (`trustRegistryChanged`), and reads the list then.
+    - A reader sends the `ETag` of the list it holds in `If-None-Match`, and gets 304 without a body if that list is still the current one. A 304
+      does not extend the list: it still ends at its own `exp`.
+    - A reader refuses a list whose signature or dates are wrong, whose form is wrong outside its entries, in which something is in two entries, or whose `iat` is earlier than that of
+      the list it holds. It goes on using the one it holds until that one expires.
+    - A list in a newer form reaches a reader that was built to an older one. The parties whose entries it cannot use are gone for it at once. So a change of form is still announced to
+      every company on the list before the first such list is signed.
+    - After `exp` the list identifies nobody. A list lasts 90 days at most.
+    - Removing a party or a VA's accreditation stops new requests and new Vets. It does not end Vets already stored:
+      those need a revocation or a notice. The evidence store keeps the keys that signed them.
+
+    The real list names companies and is not kept in this repository.
+servers:
+  - url: https://accounts.rcnx.example/v0.21
+    description: AP account service, which hosts the file and can neither sign nor change it
+paths:
+  /trust-registry:
+    get:
+      operationId: getTrustRegistry
+      summary: Read the current signed list
+      security: [{ecosystemParty: []}]
+      parameters:
+        - {name: If-None-Match, in: header, schema: {type: string}, description: The `ETag` of the list that the caller holds. Without it the answer is always the whole list}
+      responses:
+        '200':
+          description: The signed list
+          headers:
+            ETag: {required: true, schema: {type: string}, description: 'Differs for every signed list, even if only the dates changed'}
+          content:
+            application/jose:
+              schema: {type: string, description: Compact JWS. Its payload follows `TrustRegistry`}
+        '304': {description: The caller already holds the current list}
+        '403': {description: 'The caller''s certificate is not on the current list. This comes before 304, so a party that was taken off is never told that nothing has changed'}
+  /revoked-certificates:
+    get:
+      operationId: getRevokedCertificates
+      summary: Read which certificates the stand-in root has revoked
+      description: |
+        A certificate revocation list (RFC 5280) that the root signed. It stands in for the address at which the owner of another root would publish its own, so the
+        address is a setting beside the root. Do not take it from the certificate that is being checked. The account service hosts the file and can neither sign nor change it.
+
+        Read it at start and at least every hour. Refuse one that the root did not sign, that is past its `nextUpdate`, or whose `thisUpdate` is earlier than that of the one you hold.
+        While you hold none in date, accept nothing under that root. The list ends at most 90 days after it was signed. A CA is taken off the
+        trust registry sooner, within five minutes. This list is for when the root's owner withdraws a certificate, or the registry's own signer cannot be trusted.
+      security: []
+      responses:
+        '200':
+          description: The current list
+          content:
+            application/pkix-crl:
+              schema: {type: string, format: binary, description: The list in DER}
+  /parties:
+    get:
+      operationId: findParties
+      summary: Find parties by what they are accredited for, where, or by role
+      description: |
+        Every parameter given has to match, and one accreditation has to match both `subject` and `jurisdiction`. An accreditation that has
+        ended never matches. Without a parameter, every party is returned. Nobody found is an empty list, not an error.
+      security: [{ecosystemParty: []}]
+      parameters:
+        - {name: subject, in: query, schema: {type: string, enum: [identity, number, name, logo, onboarding-agent, osp, vce-o, number-lookup]}}
+        - {name: jurisdiction, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}, description: ISO 3166-1 alpha-2}
+        - {name: role, in: query, schema: {type: string, enum: [onboarding-agent, va, osp, vce-o, vce-t, operator, number-lookup, call-signing-ca, account-service, evidence-store, management-page, joining-service]}}
+      responses:
+        '200':
+          description: The entries that match, in the order of the list
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundParties'}
+        '400': {description: 'A parameter, or its value, is not one of those defined'}
+        '403': {description: The caller's certificate is not on the list}
+webhooks:
+  trustRegistryChanged:
+    post:
+      summary: Sent to every party with a webhook address when there is a new signed list
+      description: |
+        The account service sends it to `endpoints.webhooks` of each entry in the new list, as soon as it holds that list itself. It does so for
+        every new list, even one that was only signed again. Whenever it starts, it also does so for the list it holds, once it can answer `getTrustRegistry`. A party that was taken off
+        is not told. The account service sends this message and never receives it.
+
+        **It proves nothing and changes nothing by itself.** The receiver answers 204 at once, reads the list with `getTrustRegistry` and checks
+        it as always. So it acts on the message whoever sent it, and does not look the sender up in its list. It could not:
+        a party that has just joined holds no list yet, and a new list may bring a new certificate for the account service itself.
+
+        The account service connects with its listed certificate, as for every webhook. A receiver may insist on a certificate, but must not refuse one
+        because it is not on the list that the receiver holds.
+
+        **What the receiver does**
+        - It does nothing if it already holds a list with this `iat` or a later one.
+        - It reads the list at most once every 10 seconds. A message that comes sooner is not dropped: one read follows when the 10 seconds are over.
+          Otherwise anybody who can reach the address could hide a real message behind a false one.
+        - If it then still holds no list with this `iat` or a later one, whether the read brought an older list, 304 or 403, or failed, it reads once
+          more when the 10 seconds are over. While one copy of the account service takes over from another, the old copy may answer. After that the
+          receiver waits for its next read in the ordinary way, because `iat` may be made up.
+
+        **If it is not accepted**, the account service tries again for five minutes and then stops. By then a party that is running has read the
+        list anyway, and one that starts later reads it at start. A newer list takes the place of one still being announced. A party that is slow or down holds up
+        neither the others nor any other webhook.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustRegistryChanged'}
+      responses:
+        '204': {description: 'Received. It does not say that the list has been read'}
+components:
+  securitySchemes:
+    ecosystemParty: {type: mutualTLS, description: A certificate on the list}
+  schemas:
+    Thumbprint: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: 'SHA-256 of the certificate''s DER bytes, base64url without padding'}
+    Address: {type: string, pattern: '^https://[^\s?#]*[^\s?#/]$'}
+    ListHeader:
+      type: object
+      additionalProperties: false
+      required: [alg, typ, x5c]
+      description: The header of the signed list
+      properties:
+        alg: {const: ES256}
+        typ: {const: ovc-trust-registry-v0.21+jwt, description: Names the form of the list. Another form has another value}
+        x5c:
+          type: array
+          minItems: 1
+          maxItems: 1
+          description: The signer's certificate in base64 DER, as in RFC 7515. The root's is left out, because a reader must already hold it
+          items: {type: string, minLength: 1}
+    TrustRegistry:
+      type: object
+      additionalProperties: false
+      required: [iat, exp, parties]
+      properties:
+        iat: {type: integer, description: When it was signed}
+        exp: {type: integer, description: When it stops being valid. At most 90 days after `iat`, and no later than the signer's certificate ends}
+        mustUnderstand:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: As in `Party`, for members beside `parties`. No member in this draft needs it
+          items: {$ref: '#/components/schemas/Party/properties/mustUnderstand/items'}
+        parties:
+          type: array
+          description: No identifier appears twice, and no certificate or key appears in two entries. A list that breaks this is refused whole. An entry that cannot be used is skipped, and the list is not refused for it
+          items: {$ref: '#/components/schemas/Party'}
+    TrustRegistryChanged:
+      type: object
+      required: [iat]
+      description: That there is a new list, and nothing about what is in it
+      properties:
+        iat: {type: integer, description: The `iat` of the new list. A hint and not evidence}
+    JoiningFile:
+      type: object
+      additionalProperties: false
+      required: [id, name, roles, certificates]
+      description: |
+        What an outside company sends to join, or to change its entry, as a file or with the form on its pages. No API takes it. The entry made from it
+        has to fit `Party`, so an address or key that its role needs may not be missing.
+      properties:
+        id: {$ref: '#/components/schemas/Party/properties/id'}
+        name: {$ref: '#/components/schemas/Party/properties/name'}
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: What it asks for. Staff decide. The roles that Rich Connexions fills itself cannot be asked for
+          items: {type: string, enum: [onboarding-agent, va, osp, vce-t, operator, number-lookup]}
+        accreditations:
+          type: array
+          uniqueItems: true
+          description: The jobs and countries it asks for. Staff decide, and add the last day and the administrator
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject, jurisdiction]
+            properties:
+              subject: {type: string, enum: [identity, number, name, logo, onboarding-agent, osp, number-lookup]}
+              jurisdiction: {type: string, pattern: '^[A-Z]{2}$'}
+        certificates:
+          type: array
+          uniqueItems: true
+          description: The client certificates themselves, in PEM, one in each item. The list holds only their thumbprints. Empty for a party that only signs
+          items: {type: string, pattern: '^-----BEGIN CERTIFICATE-----'}
+        endpoints: {$ref: '#/components/schemas/Party/properties/endpoints'}
+        signingKeys: {$ref: '#/components/schemas/Party/properties/signingKeys'}
+        versions: {$ref: '#/components/schemas/Party/properties/versions', description: 'A company that builds to this draft gives it. Without it, the addresses are taken as whole addresses'}
+        network: {$ref: '#/components/schemas/Party/properties/network'}
+        foreignVceOs: {$ref: '#/components/schemas/Party/properties/foreignVceOs'}
+    FoundParties:
+      type: object
+      required: [iat, exp, parties]
+      properties:
+        iat: {type: integer, description: When the list these entries come from was signed}
+        exp: {type: integer, description: When that list stops being valid}
+        parties: {type: array, description: Whole entries as in the signed list, items: {$ref: '#/components/schemas/Party'}}
+    Party:
+      type: object
+      additionalProperties: false
+      required: [id, name, roles, certificates]
+      properties:
+        id:
+          type: string
+          pattern: '^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*$'
+          description: |
+            The party's identifier: a web address in a domain it controls. It is a name, compared character by
+            character, and nothing is fetched from it. The same value is used in `iss`, in approvals, in call IDs and in the certificate
+            extension that names the VCE-O. Where to reach the party is in `endpoints`. Do not put it, or a call ID, in the
+            path of a URL: many proxies change the slashes.
+        name: {type: string, minLength: 1, maxLength: 64, description: 'What people are shown. Two parties may not share one, and no check uses it'}
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [onboarding-agent, va, osp, vce-o, vce-t, operator, number-lookup, call-signing-ca, account-service, evidence-store, management-page, joining-service]
+        certificates:
+          type: array
+          uniqueItems: true
+          description: Client certificates it may connect with. Empty for a party that only signs
+          items: {$ref: '#/components/schemas/Thumbprint'}
+        versions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: |
+            The versions that the party serves at `endpoints.api` and takes messages in at `endpoints.webhooks`. The order means nothing. Ignore one that you do not know. Without this
+            member, both are whole addresses and no version is added
+          items: {type: string, pattern: '^v[0-9][0-9A-Za-z.-]*$'}
+        mustUnderstand:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: The members of this entry that a reader has to know. One that does not know them all skips the entry. No member in this draft needs it, so an entry has it only once a later draft adds a limit
+          items: {type: string, pattern: '^[A-Za-z][A-Za-z0-9]*(/[A-Za-z][A-Za-z0-9]*)*$'}
+        endpoints:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: Where to reach the party. No trailing slash. Its server certificate is checked in the ordinary way, against public authorities
+          properties:
+            api: {$ref: '#/components/schemas/Address', description: 'Root of the API it serves in the OVC interfaces, or its whole address in an entry without `versions`. An Onboarding Agent finds a number VA here'}
+            webhooks: {$ref: '#/components/schemas/Address', description: 'Root for webhooks. The version and the name of the webhook are added, for example `/v0.21/stateChanged`, or the name alone in an entry without `versions`. An OSP without one is not told the identifier of its approval and has to be given it by hand. An Onboarding Agent without one has to ask how a vet is going. Any party without one learns of a new list only by asking'}
+            oidcIssuer:
+              $ref: '#/components/schemas/Address'
+              description: |
+                For a VA that checks controlling parties. OpenID Connect discovery starts here, and the ID token's `iss` must
+                equal it. The client identifier is the account service's own `id`
+        signingKeys:
+          type: array
+          description: Public keys that verify what it signs. An old key stays until nothing signed with it needs checking
+          items:
+            type: object
+            additionalProperties: false
+            required: [kty, crv, x, y]
+            properties:
+              kty: {const: EC}
+              crv: {const: P-256}
+              x: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+              y: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+              kid: {type: string}
+        accreditations:
+          type: array
+          minItems: 1
+          description: What the party may do, where, and until when
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject, jurisdiction, until, grantedBy]
+            properties:
+              subject: {type: string, enum: [identity, number, name, logo, onboarding-agent, osp, vce-o, number-lookup], description: 'The job. The first four are what a VA may vet'}
+              jurisdiction: {type: string, pattern: '^[A-Z]{2}$', description: ISO 3166-1 alpha-2}
+              until: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'The last day on which it counts, in UTC'}
+              grantedBy: {type: string, minLength: 1, maxLength: 64, description: The Jurisdictional Policy Administrator for that country}
+        issuingCertificates:
+          type: array
+          minItems: 1
+          description: Certificates with which a Call-Signing CA signs call-signing certificates
+          items: {$ref: '#/components/schemas/Thumbprint'}
+        network:
+          type: object
+          additionalProperties: false
+          required: [vceTs]
+          description: For an operator, and nobody else. How calls reach the network it serves
+          properties:
+            vceTs:
+              type: array
+              uniqueItems: true
+              description: Identifiers of the VCE-Ts it uses. The order means nothing. Empty if it uses none. One VCE-T may serve several networks
+              items: {$ref: '#/components/schemas/Party/properties/id'}
+        foreignVceOs:
+          type: string
+          enum: [accepted, refused]
+          description: |
+            For a VCE-T, and nobody else. Its own policy on a VCE-O with no accreditation in force for the country in which the company is registered.
+            The VCE-T decides it, not the staff who enter it
+      allOf:
+        - if: {properties: {roles: {contains: {const: va}}}}
+          then: {required: [signingKeys, accreditations, endpoints], properties: {endpoints: {required: [webhooks]}, accreditations: {contains: {properties: {subject: {enum: [identity, number, name, logo]}}}}}}
+          else: {properties: {accreditations: {items: {properties: {subject: {enum: [onboarding-agent, osp, vce-o, number-lookup]}}}}}}
+        - if: {properties: {roles: {contains: {const: onboarding-agent}}}}
+          then: {required: [accreditations], properties: {accreditations: {contains: {properties: {subject: {const: onboarding-agent}}}}}}
+          else: {properties: {accreditations: {items: {not: {properties: {subject: {const: onboarding-agent}}}}}}}
+        - if: {properties: {roles: {contains: {const: osp}}}}
+          then: {required: [accreditations], properties: {accreditations: {contains: {properties: {subject: {const: osp}}}}}}
+          else: {properties: {accreditations: {items: {not: {properties: {subject: {const: osp}}}}}}}
+        - if: {properties: {roles: {contains: {const: vce-o}}}}
+          then: {required: [accreditations], properties: {accreditations: {contains: {properties: {subject: {const: vce-o}}}}}}
+          else: {properties: {accreditations: {items: {not: {properties: {subject: {const: vce-o}}}}}}}
+        - if: {properties: {roles: {contains: {const: number-lookup}}}}
+          then: {required: [accreditations, endpoints], properties: {endpoints: {required: [api]}, accreditations: {contains: {properties: {subject: {const: number-lookup}}}}}}
+          else: {properties: {accreditations: {items: {not: {properties: {subject: {const: number-lookup}}}}}}}
+        - if: {properties: {roles: {contains: {enum: [onboarding-agent, vce-o, account-service]}}}}
+          then: {required: [signingKeys]}
+        - if: {properties: {roles: {contains: {const: vce-o}}}}
+          then: {required: [endpoints], properties: {endpoints: {required: [api, webhooks]}}}
+        - if: {properties: {roles: {contains: {const: vce-t}}}}
+          else: {properties: {foreignVceOs: false}}
+          then: {required: [endpoints, foreignVceOs], properties: {endpoints: {required: [api]}}}
+        - if: {properties: {roles: {contains: {const: call-signing-ca}}}}
+          then: {required: [issuingCertificates]}
+          else: {properties: {issuingCertificates: false}}
+        - if: {properties: {roles: {contains: {const: operator}}}}
+          then: {required: [network]}
+          else: {properties: {network: false}}
+        - if: {required: [versions]}
+          then: {required: [endpoints], properties: {endpoints: {anyOf: [{required: [api]}, {required: [webhooks]}]}}}

@@ -1,0 +1,6 @@
+{
+  "CallbackURI": "https://quayside.example/ovc/webhooks/brandChanged",
+  "Filter": [
+    "Brand"
+  ]
+}

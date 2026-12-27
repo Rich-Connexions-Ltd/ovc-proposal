@@ -1,0 +1,439 @@
+openapi: 3.1.0
+info:
+  title: OVC Vet Request – profile of GSMA NG.131
+  version: 0.11.0
+  summary: An Onboarding Agent submits a business to a Vetting Agent (VA) using NG.131, with seven additions.
+  description: |
+    Draft 0.11.0, 27 December 2026, for the MWC 2027 demonstrator. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the VA and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
+    numbers. Draft 0.4 replaced the director with a controlling party, whom the
+    VA contacts and checks itself before the business has an account.
+    Hosted by the VA. Called by the Onboarding Agent, which is the NG.131 Partner.
+
+    **Used from NG.131 v1.0:** `POST /partners` (once per platform), `POST`, `GET` and `PATCH` on `/brands`,
+    and `/notification`. No Chatbot is created. NG.131 section 2 requires a business to be verified before
+    its Chatbots, so it can be verified without one.
+
+    **Added, because NG.131 has no place for them**
+    1. The controlling party who will hold the business's account. NG.131 has no contact person for a business.
+    2. The numbers the business has the right to use, only where this VA also vets numbers. `MainBusinessTN` is
+       only its main telephone number and is not vetted. In the demonstrator a separate VA vets the number, on a
+       separate request (`number-vet-request.yaml`), and `Numbers` is left out here.
+    3. The OSP the agent proposes (`ProposedOsp`). The VA passes it on as `osp` in `ovc_proposed`, and the controlling party
+       approves or refuses it.
+    4. Information requests from the VA. We found no way in NG.131 for the VA to ask for more.
+    5. When the VA expects a result (`ExpectedAt`).
+    6. A message from the agent about its own submission (`brandUpdate`). NG.131 has nothing in that direction.
+    7. An identifier that the agent gives its submission (`SubmissionId`), so that sending it twice does not enter the AP twice.
+
+    The first three, the fifth and the seventh travel in one extra attribute, `OVC`, on NG.131's `Brand`. NG.131 section 2.1 lets objects take
+    extra attributes. The fourth is a new sub-resource and the sixth a webhook.
+
+    **How a vet is going, in both directions**
+    - **VA to agent: `brandChanged`.** This is NG.131's notification. The agent asks for it with `setNotification` before each submission,
+      not only the first, because a VA can lose the address and has no way to say so. The VA sends it whenever
+      `getBrand` or `listInformationRequests` would answer differently. NG.131 has it for changes of status. This profile adds the account, the
+      information requests and `ExpectedAt`. The message says only which AP's submission changed, and the agent reads the rest, so a message that comes
+      twice or late does no harm and one that goes astray gives nothing away.
+    - **Agent to VA: `brandUpdate`.** It carries its content, because the agent serves no API to read it from. Corrections and answers still go
+      through `updateBrand` and `answerInformationRequest`.
+    - **Addresses.** Each goes to an address under `endpoints.webhooks` in the receiver's trust registry entry. The VA refuses any other
+      `CallbackURI`, so nobody with a stolen access token can have the messages sent elsewhere or have the VA call an address of their choice.
+      It checks again before each message, because an entry can change. An address with the version and one without it are both under `endpoints.webhooks`, so an agent whose entry gets
+      `versions` loses no message about a submission that it made before.
+    - **Who is calling.** The sender connects with its listed certificate, and the receiver checks that it is the other party to that submission. This
+      profile therefore leaves out NG.131's `AuthURI`, where a VA would fetch a token. NG.131 requires it.
+    - **Delivery.** A message is saved with the change that caused it and sent again, at least every five minutes, until the receiver answers with a
+      2xx status or is no longer on the list. A message can so be lost for good, and either side can still read the state at any time.
+      So an agent also reads the state of its open submissions now and then, however well the messages work.
+
+    **Rules**
+    1. `BrandId` is the VA's own reference. The identity is `OVC.ApId`, derived from the company number.
+       NG.131 gives an AP submitted through two Partners two values of `BrandId`; both carry the same `ApId`.
+    2. The VA contacts the controlling party itself. It never gives the Onboarding Agent a code or a link meant for that person.
+       The check and the hand-over to the account service run in one browser, on the person's own device.
+    3. `BrandName` is the trading name as it should appear on the handset, so this profile caps it at 32
+       characters, the CAMARA limit. NG.131 allows 80.
+
+    4. The agent is known by its listed certificate, or by an access token that the VA issued. A caller that sends a token is known by
+       the token alone. One known by neither gets 401 from every operation, and one that is not an accredited Onboarding Agent now gets 403.
+       NG.131 leaves the method open. A real VA may insist on its own token, and the agent then has to hold one for that VA.
+
+    **Checking note.** `Notification` and `BrandChanged` were read in the same way: in the table of NG.131 section 3.5.2 the three fields stand under
+    `Entity`, and its example shows another kind of message. NG.131 field names and lengths were taken from an automated reading of the published
+    PDF, not from the PDF itself. Check them against the source before anyone builds.
+servers:
+  - url: 'https://{ServerRoot}/v0.21/rcsva/v1'
+    description: NG.131 lets the VA choose what comes before `/rcsva/v1`. Here it is the root in the VA's trust registry entry and the version
+    variables:
+      ServerRoot: {default: vetter.example}
+security:
+  - ecosystemParty: []
+  - token: []
+paths:
+  /notification:
+    put:
+      operationId: setNotification
+      summary: NG.131 – ask to be told when one of the caller's submissions changes
+      description: |
+        One address for each agent. The agent sends this before each `createBrand`. The VA keeps the address until the agent replaces or deletes
+        it, also when the VA restarts. Sending the same address again changes nothing and drops no message that waits. Sending another one replaces
+        it for every submission of this agent. An agent that gets no 200 here can submit all the same, and then has to ask how things stand.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Notification'}
+      responses:
+        '200': {description: Set}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: 'The address is not under `endpoints.webhooks` in the caller''s trust registry entry, or the entry has none'}
+    get:
+      operationId: getNotification
+      summary: NG.131 – read the address
+      responses:
+        '200':
+          description: As it was set
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteNotification
+      summary: NG.131 – stop the messages
+      responses:
+        '200': {description: Stopped. Messages still waiting are dropped}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /brands:
+    post:
+      operationId: createBrand
+      summary: NG.131 – submit the business
+      description: |
+        An agent that got no answer cannot tell whether the submission arrived. With `OVC.SubmissionId` it can send the same submission again:
+        a VA that supports it answers with the `BrandId` it gave the first time, and starts nothing, sends nobody a link and tells nobody. The
+        same identifier with other content gets 409. The identifier counts for the calling agent alone, and for as long as the VA keeps the
+        submission, whatever its status. To submit the business again after a withdrawal, the agent makes a new one.
+
+        Support is optional for the VA. One that has it shows `SubmissionId` in `getBrand`. One that does not makes a second entry for the AP, as
+        NG.131 has it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrandSubmission'}
+            examples:
+              smallBusiness:
+                value:
+                  BrandInfo:
+                    BrandName: Example Trading
+                    Website: https://example.com
+                    CountryOfIncorp: GB
+                    RegNumber: '01234567'
+                    RegNumberType: CompaniesHouse
+                  BrandAddress:
+                    StreetAddress1: 1 Example Street
+                    City: London
+                    PostalCode: EC1A 1AA
+                    Country: GB
+                  MainBusinessTN: '+442079460101'
+                  Verify: complete
+                  OVC:
+                    ControllingParty: {FirstName: Alex, LastName: Example, EmailAddress: alex@example.com}
+      responses:
+        '200':
+          description: NG.131 response. Carries the `BrandId` only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [BrandId]
+                properties:
+                  BrandId: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {description: 'This agent has used the `SubmissionId` for a submission with other content'}
+  /brands/{BrandId}:
+    parameters:
+      - $ref: '#/components/parameters/BrandId'
+    get:
+      operationId: getBrand
+      summary: NG.131 – read the submission and its verification state
+      responses:
+        '200':
+          description: The submission, with the `OVC` attribute
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Brand'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateBrand
+      summary: NG.131 – change the submission, or add numbers later
+      description: |
+        Only changed fields are sent. A list in `OVC.Numbers` replaces the previous list. `RegNumber` cannot
+        change once the AP is verified; a different company is a different AP.
+
+        `OVC.ControllingParty` is sent whole, and only until that person has passed the check. The VA then drops the link it sent, with any
+        check begun from it, and sends a new one to the new address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                BrandInfo: {type: object}
+                BrandAddress: {type: object}
+                MainBusinessTN: {type: string, maxLength: 15}
+                Verify: {type: string, maxLength: 11}
+                OVC:
+                  type: object
+                  properties:
+                    ControllingParty: {$ref: '#/components/schemas/ControllingParty'}
+                    Numbers:
+                      type: array
+                      items: {$ref: '#/components/schemas/NumberAsset'}
+      responses:
+        '200': {description: Accepted}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {description: The controlling party has already passed the check and cannot be changed here}
+  /brands/{BrandId}/information-requests:
+    parameters:
+      - $ref: '#/components/parameters/BrandId'
+    get:
+      operationId: listInformationRequests
+      summary: OVC addition – what the VA is waiting for, and from whom
+      responses:
+        '200':
+          description: Open and closed requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/InformationRequest'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /brands/{BrandId}/information-requests/{RequestId}/response:
+    parameters:
+      - $ref: '#/components/parameters/BrandId'
+      - {name: RequestId, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: answerInformationRequest
+      summary: OVC addition – answer a request addressed to the Onboarding Agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                Text: {type: string}
+                Documents:
+                  type: array
+                  items:
+                    type: object
+                    required: [FileName, MediaType, Content]
+                    properties:
+                      FileName: {type: string}
+                      MediaType: {type: string}
+                      Content: {type: string, contentEncoding: base64, description: 'At most 10 MB, as NG.131 sets for documents'}
+      responses:
+        '202': {description: Received}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: The request is addressed to the business}
+        '404': {$ref: '#/components/responses/Error'}
+webhooks:
+  brandChanged:
+    post:
+      summary: NG.131 – sent to the Onboarding Agent, at its `CallbackURI`, when something about its submission changes
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrandChanged'}
+      responses:
+        '204': {description: Received}
+        '403': {description: The caller is not the VA that has this submission}
+        '404': {description: The agent has no such submission at this VA}
+  brandUpdate:
+    post:
+      summary: OVC addition – sent to the VA by the Onboarding Agent, about its own submission
+      description: |
+        `working` changes no status and moves no `DueAt`. The VA decides whether to give more time.
+
+        `withdrawn` is final. The VA files nothing more for this submission, and the link it sent to the controlling party stops working. A hand-over to the account
+        service that has already begun may finish. `BrandStatus` becomes `inactive`, each element without a result becomes `withdrawn`, and
+        open information requests lapse. Vets already filed stand. To try again, the agent submits the business again and gets a new `BrandId`.
+      security: [{ecosystemParty: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrandUpdate'}
+      responses:
+        '204': {description: 'Received, or ignored because its `Sequence` is not higher than the last, or because the submission was withdrawn'}
+        '400': {description: Not as defined}
+        '404': {description: 'The caller has no such submission here, or it has no such information request addressed to the agent'}
+components:
+  securitySchemes:
+    ecosystemParty: {type: mutualTLS, description: Certificate matched to the party's entry in the trust registry}
+    token: {type: http, scheme: bearer, description: NG.131 leaves the method open; its examples use an OAuth access token}
+  parameters:
+    BrandId: {name: BrandId, in: path, required: true, schema: {type: string}}
+  responses:
+    Error:
+      description: NG.131 error, with its five-digit code
+      content:
+        application/json:
+          schema: {type: object}
+  schemas:
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [CallbackURI]
+      properties:
+        CallbackURI:
+          type: string
+          maxLength: 2048
+          pattern: '^https://[^\s?#]+[^\s?#/]$'
+          description: 'The caller''s `endpoints.webhooks`, the version and `/brandChanged`, such as `https://workspace.example/webhooks/v0.21/brandChanged`. Without the version if the caller''s entry has no `versions`'
+        Filter:
+          type: array
+          items: {type: string, enum: [Brand]}
+          description: NG.131 also has CRL, JWT, Partner and Chatbot. This profile sends none of those
+    BrandChanged:
+      type: object
+      required: [Entity]
+      properties:
+        Entity:
+          type: object
+          required: [EntityType, EntityId, NotifyReason]
+          properties:
+            EntityType: {const: Brand}
+            EntityId: {type: string, description: The `BrandId`}
+            NotifyReason: {const: Modify, description: NG.131 also has Create and Delete. Nothing in this profile causes them}
+    BrandUpdate:
+      type: object
+      required: [BrandId, Status, Sequence]
+      description: There is no free text, so that nobody types details of the controlling party into it
+      properties:
+        BrandId: {type: string}
+        Status: {type: string, enum: [working, withdrawn]}
+        RequestId: {type: string, description: The information request that the agent is working on}
+        ExpectedAt: {type: string, format: date-time, description: When the agent expects to answer}
+        Sequence: {type: integer, minimum: 1, description: Goes up with each message about this submission}
+      if: {properties: {Status: {const: withdrawn}}}
+      then: {properties: {RequestId: false, ExpectedAt: false}}
+    BrandSubmission:
+      type: object
+      required: [BrandInfo, BrandAddress, MainBusinessTN, OVC]
+      properties:
+        BrandInfo: {$ref: '#/components/schemas/BrandInfo'}
+        PrimaryBusinessDomain: {type: string, maxLength: 10}
+        PrimaryBusinessDomainType: {type: string, maxLength: 20}
+        BrandAddress:
+          type: object
+          required: [StreetAddress1, City, PostalCode, Country]
+          properties:
+            StreetAddress1: {type: string}
+            StreetAddress2: {type: string}
+            City: {type: string}
+            GoverningDistrict: {type: string}
+            PostalCode: {type: string}
+            Country: {type: string}
+        MainBusinessTN: {type: string, maxLength: 15}
+        Verify: {type: string, maxLength: 11}
+        OVC:
+          type: object
+          required: [ControllingParty]
+          properties:
+            SubmissionId: {type: string, format: uuid, description: 'Made up by the agent, new for each submission and the same when it repeats one'}
+            LegalName: {type: string, description: As on the Companies House register. The VA takes the register's version if they differ}
+            ControllingParty: {$ref: '#/components/schemas/ControllingParty'}
+            ProposedOsp:
+              type: string
+              pattern: '^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*$'
+              description: |
+                The OSP's identifier in the trust registry. Left out, the agent proposes itself. The VA refuses the submission with 400 if the
+                OSP is not accredited in the country of `MainBusinessTN`, or the agent in the company's
+            Numbers:
+              type: array
+              minItems: 1
+              items: {$ref: '#/components/schemas/NumberAsset'}
+    BrandInfo:
+      type: object
+      required: [BrandName, Website, CountryOfIncorp, RegNumber, RegNumberType]
+      properties:
+        BrandName: {type: string, minLength: 1, maxLength: 32}
+        Website: {type: string, maxLength: 128}
+        DefaultIcon: {type: string, contentEncoding: base64, maxLength: 68268, description: 'The logo, a square PNG of 50 KB or less'}
+        ServiceIconSN: {type: string, maxLength: 8, description: Trade mark serial number}
+        SNJurisdiction: {type: string, maxLength: 2}
+        ServiceIconOwner: {type: string, maxLength: 128}
+        CountryOfIncorp: {const: GB, description: Demonstrator scope}
+        RegNumber:
+          type: string
+          pattern: '^([0-9]{8}|[A-Z]{2}[0-9]{6})$'
+          description: Companies House number, upper case, no spaces, eight characters with leading zeros
+        RegNumberType: {const: CompaniesHouse, description: Value proposed by this profile}
+    ControllingParty:
+      type: object
+      description: |
+        A person with the right to control the company; in the demonstrator, a current director. The agent names them and proves
+        nothing: the VA has to find independently verifiable evidence. The address is only a way to reach the person, whatever its domain.
+      required: [FirstName, LastName, EmailAddress]
+      properties:
+        FirstName: {type: string}
+        LastName: {type: string}
+        EmailAddress: {type: string, format: email}
+    NumberAsset:
+      type: object
+      required: [PhoneNumber, Assignment]
+      properties:
+        PhoneNumber: {type: string, pattern: '^(\+44[0-9]{9,10}|\+353[1-9][0-9]{6,8}|\+49[1-9][0-9]{4,10}|\+31[1-9][0-9]{8})$'}
+        Assignment: {type: string, enum: [assigned, reserved]}
+        RangeHolder: {type: string, description: 'Provider the range is allocated to, where that is not the Onboarding Agent'}
+    Status: {type: string, enum: [not-started, pending, information-required, complete, failed, expired, revoked, withdrawn]}
+    Brand:
+      allOf:
+        - $ref: '#/components/schemas/BrandSubmission'
+        - type: object
+          properties:
+            VerificationInfo: {type: object, description: As NG.131}
+            BrandStatus: {type: string, enum: [pending, active, suspended, inactive]}
+            OVC:
+              type: object
+              properties:
+                ApId: {type: string, pattern: '^EUID:GBCH\.([0-9]{8}|[A-Z]{2}[0-9]{6})$'}
+                ExpectedAt: {type: string, format: date-time, description: When the VA expects the next result. It promises nothing}
+                Account:
+                  type: string
+                  enum: [awaiting-check, awaiting-sign-in, active, already-held]
+                  description: '`awaiting-sign-in`: the person passed the check and has not created a passkey. `already-held`: somebody else controls the account. The VA files no Vet before `active`'
+                Status:
+                  type: object
+                  properties:
+                    Identity: {$ref: '#/components/schemas/Status'}
+                    Name: {$ref: '#/components/schemas/Status'}
+                    Logo: {$ref: '#/components/schemas/Status'}
+                    Numbers:
+                      type: object
+                      additionalProperties: {$ref: '#/components/schemas/Status'}
+    InformationRequest:
+      type: object
+      required: [RequestId, AddressedTo, Status]
+      properties:
+        RequestId: {type: string}
+        AddressedTo: {type: string, enum: [business, onboarding-agent]}
+        Element: {type: string, description: '`identity`, `name`, `logo`, or a number'}
+        Message: {type: string, description: Omitted when addressed to the business}
+        Status: {type: string, enum: [open, answered, lapsed]}
+        DueAt: {type: string, format: date-time}

@@ -1,0 +1,8 @@
+{
+  "iss": "https://vceo.example",
+  "iat": 1803895200,
+  "digest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+  "passport": "n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg",
+  "osp": "https://platform.example",
+  "authorisationId": "3f8a1c52-6d0e-4b7a-9c41-2e5b7d9f0a13"
+}

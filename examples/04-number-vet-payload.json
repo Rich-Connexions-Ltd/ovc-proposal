@@ -1,0 +1,15 @@
+{
+  "iss": "https://numbers.example",
+  "sub": "EUID:GBCH.01234567",
+  "subject": {
+    "type": "number",
+    "value": "+442079460101"
+  },
+  "basis": [
+    "numbering-record",
+    "provider-enquiry"
+  ],
+  "jurisdiction": "GB",
+  "iat": 1803895800,
+  "exp": 1811671800
+}

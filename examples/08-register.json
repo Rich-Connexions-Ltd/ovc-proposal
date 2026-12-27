@@ -1,0 +1,11 @@
+{
+  "apId": "EUID:GBCH.01234567",
+  "network": "https://operator.example",
+  "digest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+  "status": "vetted",
+  "vceO": "https://vceo.example",
+  "certificate": [
+    "MIIB… (AP certificate)",
+    "MIIB… (CA certificate)"
+  ]
+}

@@ -1,0 +1,688 @@
+openapi: 3.1.0
+info:
+  title: OVC distributed trust – VCE-O API (proposal)
+  version: 0.7.3
+  summary: Endpoints hosted by a VCE-O. A proposal by Rich Connexions to the OVC consortium.
+  description: |
+    Endpoints hosted by a Verifiable Communications Enabler – Origination (VCE-O).
+    Draft of 23 Dec 2026. A proposal for discussion; not a scheme standard.
+
+    Callers and the authority each brings:
+    - Identity Vetter / RTU Vetter – accreditation in the Trust Registry for the jurisdiction vetted, plus the AP's mandate (tag Vetting).
+    - AP or its Onboarding Agent – the AP's authenticated account and identity key (tag AP management).
+    - OSP – mutual TLS with its key in the Trust Registry, plus a delegation covering the number, brand and reason (tag Call).
+    - VCE-T – standing in the Trust Registry; may fetch only digests and PASSporTs announced to it, and only while the call is current (tag Federation).
+    - Other VCE-O – standing in the Trust Registry plus the AP's authorisation of that backup or new home (tag Replication).
+    Gateways, transit operators and other parties outside the enabler interface call nothing here: they have only what the PASSporT carries.
+
+    Principles carried by this API:
+    - The VCE-O holds the authoritative record of the vetted information; the material itself may sit in a separate evidence store, and evidence endpoints may be served by the store.
+    - The digest of an AP's vetted material changes on every update, revocation, delegation change and JPA notice, and the VCE-O refuses to sign under an old digest. A changed digest reaches VCE-Ts pushed by the VCE-O or pulled by the VCE-T as the two agree; a revocation must take effect within the scheme's maximum time either way.
+    - The home VCE-O holds the AP's call-signing key as key manager, under a short-lived certificate issued by the AP's Wallet Provider that names the AP and this VCE-O and is limited to the delegated numbers and to names that are both vetted and delegated. It signs every call's OVC PASSporT. OSPs sign nothing.
+    - The Wallet Provider is listed in the Trust Registry and never issues a certificate naming itself, or an affiliate, as the VCE-O. Each VCE-O the AP authorises, home or backup, has its own key and its own certificate.
+    - The OVC PASSporT is a standard RCD PASSporT (RFC 8225, RFC 9795) with no OVC claim. It travels in band in the STIR Identity header and out of band to the VCE-T; its digest identifies the call.
+    - Every announcement carries a currency statement signed by the VCE-O over the current evidence digest and the PASSporT digest.
+    - The VCE-O announces to the VCE-T before returning the PASSporT to the OSP, and waits for the VCE-T only where its capability entry says it returns header material or a route.
+    - Vets are signed by their vetters, delegations with the AP's identity key. All use conventional signatures (JWS, X.509). Every delegation is written to a public append-only log.
+    - The VCE-T may direct routing: a call can be required to pass through a particular gateway, named by its Trust Registry identifier.
+    - Number resolution and Trust Registry lookups are separate services the VCE-O calls; they are not part of this API.
+
+    Open points are marked with `x-open` where they arise.
+servers:
+  - url: https://vce-o.example.net/v1
+tags:
+  - name: Vetting
+    description: Used by accredited vetters to create, update and revoke vetted material.
+  - name: AP management
+    description: Used by the AP or its Onboarding Agent.
+  - name: Call
+    description: Used by OSPs for each branded call.
+  - name: Federation
+    description: Called by VCE-Ts.
+  - name: Replication
+    description: Called by another VCE-O (home to backup, home transfer).
+
+security:
+  - mtls: []
+
+paths:
+  /aps:
+    post:
+      tags: [Vetting]
+      summary: Create an AP record with vetted material
+      description: Creates the AP's record at this VCE-O, which becomes its home. Refused if the vetter's accreditation is revoked.
+      operationId: createAp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VettedMaterialInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApStatus' }
+        '403': { $ref: '#/components/responses/NotAccredited' }
+
+  /aps/{apId}:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    get:
+      tags: [Vetting, AP management]
+      summary: AP status
+      description: Current digest, notice if any, delegations, backups and the registration ledger.
+      operationId: getAp
+      security: [ { mtls: [] }, { bearer: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApStatus' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /aps/{apId}/material:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    put:
+      tags: [Vetting]
+      summary: Update vetted material
+      description: Replaces the vetted material. Produces a new digest, pushed to every VCE-T in the registration ledger and to backup VCE-Os. A re-vet clears a JPA notice.
+      operationId: updateMaterial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VettedMaterialInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApStatus' }
+        '403': { $ref: '#/components/responses/NotAccredited' }
+
+  /aps/{apId}/revocations:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    post:
+      tags: [Vetting]
+      summary: Revoke all or part of the vetted material
+      description: Revocation is a change to the vetted material and so changes the digest. Pushed like any other change; acknowledgement is required from VCE-Ts whose networks activate display on registration alone.
+      operationId: revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Revocation' }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApStatus' }
+
+  /aps/{apId}/delegations:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    post:
+      tags: [AP management]
+      summary: Delegate origination rights to an OSP
+      description: Records a delegation statement signed with the AP's key (held by the AP or by a party managing it). Changes the digest.
+      operationId: createDelegation
+      security: [ { bearer: [] } ]
+      x-open: Re-delegation (e.g. a UC/CC platform to its underlying carrier) is not yet decided; the field allowRedelegation is a placeholder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DelegationInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delegation' }
+
+  /aps/{apId}/delegations/{delegationId}:
+    parameters:
+      - { $ref: '#/components/parameters/ApId' }
+      - name: delegationId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      tags: [AP management]
+      summary: Withdraw a delegation
+      description: Changes the digest; calls from that OSP are then refused branding.
+      operationId: withdrawDelegation
+      security: [ { bearer: [] } ]
+      responses:
+        '204': { description: Withdrawn }
+
+  /aps/{apId}/backups:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    post:
+      tags: [AP management]
+      summary: Authorise a backup VCE-O
+      description: The home then replicates the AP record to the backup and re-sends it on every new digest.
+      operationId: addBackup
+      security: [ { bearer: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vceOId]
+              properties:
+                vceOId: { $ref: '#/components/schemas/PartyId' }
+      responses:
+        '201': { description: Backup authorised and replication started }
+
+  /aps/{apId}/home-transfers:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    post:
+      tags: [AP management]
+      summary: Move the AP's home to another VCE-O
+      description: Carries the AP's signed authorisation, which this (losing) home verifies before transferring the full record, including the registration ledger.
+      operationId: moveHome
+      security: [ { bearer: [] } ]
+      x-open: Grace period during which both homes hold the evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newHome, authorisation]
+              properties:
+                newHome: { $ref: '#/components/schemas/PartyId' }
+                authorisation: { type: string, description: AP authorisation of the move }
+      responses:
+        '202': { description: Transfer started }
+
+  /aps/{apId}/callback:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    put:
+      tags: [AP management]
+      summary: Set the AP's callback endpoint
+      operationId: setCallback
+      security: [ { bearer: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri }
+      responses:
+        '204': { description: Set }
+
+  /calls:
+    post:
+      tags: [Call]
+      summary: Request a signed OVC PASSporT for a branded call
+      description: |
+        The VCE-O checks that the delegation covers this OSP, number, brand and reason, that the certificate permits the number and the name, and that nothing is revoked, then signs the call's OVC PASSporT under the AP's call-signing certificate, with a currency statement over the current evidence digest and the PASSporT digest.
+        It resolves the called number to its network, reads from the Trust Registry the VCE-Ts the network lists and its delivery profile, chooses one (the AP's sticky binding decides where the network requires one), and announces the PASSporT to it (VCE-T API, POST /call-requests) before replying.
+        A network need not list its VCE-Ts. Where it lists none, a VCE-O can still announce calls to the network's VCE-T if the same party operates both, or if the two have their own arrangement; for any other VCE-O the outcome is plain_no_evidence.
+        It then returns the PASSporT at once, unless the VCE-T's capability entry says it returns header material or a route directive; then it waits for the VCE-T within post-dial delay and adds them to the response.
+        The OSP places the call with the PASSporT unchanged in the STIR Identity header, inserts any other header material unchanged and follows any route directive. A route with strength required means the call is branded only if it passes through that gateway. When the outcome is plain, the call still goes ahead.
+      operationId: requestCall
+      security: [ { mtls: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallRequest' }
+      responses:
+        '200':
+          description: The signed PASSporT and outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallResponse' }
+        '403':
+          description: Outside the delegation (OSP, number, brand or reason), or evidence revoked
+
+  /passports/{passportDigest}/evidence:
+    parameters:
+      - name: passportDigest
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Digest' }
+        description: SHA-256 of the compact OVC PASSporT, base64url.
+    get:
+      tags: [Federation]
+      summary: Evidence behind one announced PASSporT
+      description: |
+        "Tell me more about this PASSporT." Called by a VCE-T whose terminating network needs more than the PASSporT carries, such as who vetted the AP or who validated its numbers.
+        Answered only to accredited VCE-Ts over mutual TLS, only for PASSporTs this VCE-O announced to that VCE-T, and only while the call is current. Parties outside the enabler interface have no access.
+      operationId: passportEvidence
+      x-open: Whether the answer is the full vets or a signed summary; how long after the call it stays available; whether queries are logged for audit.
+      responses:
+        '200':
+          description: Evidence for the call
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEvidence' }
+        '403': { description: Not announced to this VCE-T }
+        '410': { description: The call is no longer current }
+
+  /evidence/{digest}:
+    parameters:
+      - name: digest
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Digest' }
+    get:
+      tags: [Federation]
+      summary: Fetch vetted material by digest
+      description: Called by a VCE-T. Served only for digests this VCE-O has announced or offered to that VCE-T in a call announcement, registration or digest push.
+      operationId: getEvidence
+      responses:
+        '200':
+          description: Evidence bundle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvidenceBundle' }
+        '403': { description: Digest not offered to this VCE-T }
+        '410': { description: Superseded or revoked; fetch the current digest }
+
+  /registrations/{registrationId}/result:
+    parameters:
+      - name: registrationId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Federation]
+      summary: Asynchronous result of a brand registration
+      description: Called by a VCE-T when its network accepts or rejects a registration. The VCE-O updates its registration ledger and, where routing is sticky, the AP's binding.
+      operationId: registrationResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationState' }
+      responses:
+        '204': { description: Recorded }
+
+  /calls/{callId}/report:
+    parameters:
+      - name: callId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/CallId' }
+    post:
+      tags: [Federation]
+      summary: Delivery report for a call
+      description: Called by the VCE-T. Triggers the AP callback and serves as the settlement event record.
+      operationId: deliveryReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryReport' }
+      responses:
+        '204': { description: Recorded }
+
+  /replicas/{apId}:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    put:
+      tags: [Replication]
+      summary: Receive a replicated AP record (on a backup VCE-O)
+      description: Called by the AP's home on authorisation and on every new digest. Carries evidence, digest, delegations and sticky bindings. Backups route to the bound VCE-T and never create bindings themselves. A backup signs under its own certificate for the AP, issued by the AP's Wallet Provider and naming the backup; the home's call-signing key is never replicated.
+      operationId: putReplica
+      x-open: A backup's first call to a network with no binding goes plain; whether backups may ask the home to bind. Whether backups also watch the Trust Registry for JPA notices themselves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApRecord' }
+      responses:
+        '204': { description: Stored }
+        '403': { description: This VCE-O is not an authorised backup for the AP }
+
+  /home-transfers/{apId}:
+    parameters: [ { $ref: '#/components/parameters/ApId' } ]
+    put:
+      tags: [Replication]
+      summary: Receive an AP record as its new home
+      description: Called by the losing home once it has verified the AP's authorisation. Includes the registration ledger, so the new home takes over responsibility for updating and revoking registrations.
+      operationId: receiveHome
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApRecord' }
+      responses:
+        '204': { description: Accepted as home }
+
+webhooks:
+  callOutcome:
+    post:
+      summary: Call outcome, sent to the AP's callback endpoint
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryReport' }
+      responses:
+        '204': { description: Received }
+  reVetRequired:
+    post:
+      summary: JPA notice on the AP's vet, sent to the AP's callback endpoint
+      description: Sent when the JPA puts the vetter's vets on notice. The AP must be re-vetted by an accredited vetter before the deadline, or the vet expires.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Notice' }
+      responses:
+        '204': { description: Received }
+
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: Scheme participants (vetters, VCE-Ts, VCE-Os, gateways), with keys listed in the Trust Registry.
+    bearer:
+      type: http
+      scheme: bearer
+      description: OSPs, APs and Onboarding Agents (for example OAuth 2.0 client credentials).
+
+  parameters:
+    ApId:
+      name: apId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    NotAccredited:
+      description: Caller is not accredited for this jurisdiction, or its accreditation is revoked
+    NotFound:
+      description: Not found
+
+  schemas:
+    PartyId:
+      type: string
+      description: Identifier of a scheme participant as listed in the Trust Registry.
+      examples: ['tr:vce:example-01']
+    Digest:
+      type: string
+      description: SHA-256 of the canonical vetted material, base64url.
+      pattern: '^[A-Za-z0-9_-]{43}$'
+    CallId:
+      type: string
+      description: Call ID – the digest of the call's OVC PASSporT, prefixed with the issuing VCE-O's Trust Registry identifier.
+      examples: ['tr:vce:example-01:6f1c2a9e-3b7d-4d1e-9a51-0c2f7b8e4d10']
+    E164:
+      type: string
+      pattern: '^\+[1-9][0-9]{6,14}$'
+
+    Brand:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        logoUrl: { type: string, format: uri }
+        callReason: { type: string }
+
+    VetElement:
+      type: object
+      description: One vet. Vetter and date are mandatory so a JPA notice can be scoped by vetter and date range.
+      required: [kind, vetter, vettedAt, jurisdiction, signature]
+      properties:
+        kind: { type: string, enum: [identity, rtu] }
+        vetter: { $ref: '#/components/schemas/PartyId' }
+        vettedAt: { type: string, format: date-time }
+        jurisdiction: { type: string, description: ISO 3166-1 alpha-2 }
+        reference: { type: string, description: Vetter's own case reference }
+        signature: { type: string, description: JWS by the vetter over this vet }
+
+    VettedMaterialInput:
+      type: object
+      required: [legalName, vets]
+      properties:
+        legalName: { type: string }
+        registrationNumber: { type: string }
+        brands:
+          type: array
+          items: { $ref: '#/components/schemas/Brand' }
+        numbers:
+          type: array
+          items: { $ref: '#/components/schemas/E164' }
+        vets:
+          type: array
+          items: { $ref: '#/components/schemas/VetElement' }
+
+    Notice:
+      type: object
+      description: A JPA notice on a vetter's vets. The JPA sets the deadline case by case, under centrally agreed guidance.
+      required: [jpa, vetter, deadline]
+      properties:
+        jpa: { $ref: '#/components/schemas/PartyId' }
+        vetter: { $ref: '#/components/schemas/PartyId' }
+        issuedAt: { type: string, format: date-time }
+        deadline: { type: string, format: date-time }
+        scope:
+          type: object
+          properties:
+            vettedFrom: { type: string, format: date-time }
+            vettedTo: { type: string, format: date-time }
+            apIds:
+              type: array
+              items: { type: string }
+
+    Revocation:
+      type: object
+      required: [reason]
+      properties:
+        element:
+          type: string
+          description: Omit to revoke all; otherwise a brand name, number or vet kind.
+        reason: { type: string }
+
+    DelegationInput:
+      type: object
+      required: [osp, expires]
+      properties:
+        osp: { $ref: '#/components/schemas/PartyId' }
+        numbers:
+          type: array
+          items: { $ref: '#/components/schemas/E164' }
+        brands:
+          type: array
+          description: Only brands that are vetted and listed here can appear in the AP's call-signing certificate.
+          items: { type: string }
+        callReasons:
+          type: array
+          description: The call reasons this OSP may state. A request giving any other reason is refused.
+          items: { type: string }
+        expires: { type: string, format: date-time }
+        allowRedelegation: { type: boolean, default: false }
+        apSignature: { type: string, description: "Compact JWS over this delegation, signed with the AP's key" }
+
+    Delegation:
+      allOf:
+        - $ref: '#/components/schemas/DelegationInput'
+        - type: object
+          required: [delegationId, statement]
+          properties:
+            delegationId: { type: string }
+            statement:
+              type: string
+              description: The delegation statement as recorded, carrying the AP's signature. Verifiable by any VCE-O.
+
+    RegistrationState:
+      type: object
+      required: [vceT, network, state]
+      properties:
+        registrationId: { type: string }
+        vceT: { $ref: '#/components/schemas/PartyId' }
+        network: { type: string }
+        state: { type: string, enum: [pending, accepted, rejected, stale, withdrawn] }
+        digest: { $ref: '#/components/schemas/Digest' }
+        sticky: { type: boolean }
+        acknowledgedDigest:
+          $ref: '#/components/schemas/Digest'
+        reason: { type: string }
+
+    ApStatus:
+      type: object
+      required: [apId, home, digest, status]
+      properties:
+        apId: { type: string }
+        home: { $ref: '#/components/schemas/PartyId' }
+        digest: { $ref: '#/components/schemas/Digest' }
+        status: { type: string, enum: [vetted, on_notice, expired, revoked] }
+        notice: { $ref: '#/components/schemas/Notice' }
+        delegations:
+          type: array
+          items: { $ref: '#/components/schemas/Delegation' }
+        backups:
+          type: array
+          items: { $ref: '#/components/schemas/PartyId' }
+        registrations:
+          type: array
+          description: The registration ledger – every VCE-T at which this AP is pre-registered.
+          items: { $ref: '#/components/schemas/RegistrationState' }
+
+    EvidenceBundle:
+      type: object
+      required: [digest, material, status]
+      properties:
+        digest: { $ref: '#/components/schemas/Digest' }
+        material: { $ref: '#/components/schemas/VettedMaterialInput' }
+        status: { type: string, enum: [vetted, on_notice, expired, revoked] }
+        notice: { $ref: '#/components/schemas/Notice' }
+        signature: { type: string, description: JWS over the bundle by the issuing VCE-O }
+
+    ApRecord:
+      type: object
+      required: [apId, home, evidence]
+      properties:
+        apId: { type: string }
+        home: { $ref: '#/components/schemas/PartyId' }
+        evidence: { $ref: '#/components/schemas/EvidenceBundle' }
+        delegations:
+          type: array
+          items: { $ref: '#/components/schemas/Delegation' }
+        stickyBindings:
+          type: array
+          items:
+            type: object
+            required: [network, vceT]
+            properties:
+              network: { type: string }
+              vceT: { $ref: '#/components/schemas/PartyId' }
+              route: { $ref: '#/components/schemas/Route' }
+        registrations:
+          type: array
+          description: Included on home transfer only.
+          items: { $ref: '#/components/schemas/RegistrationState' }
+
+    CallRequest:
+      type: object
+      required: [calling, called, time, delegationId]
+      properties:
+        calling: { $ref: '#/components/schemas/E164' }
+        called: { $ref: '#/components/schemas/E164' }
+        time: { type: string, format: date-time }
+        delegationId: { type: string }
+        brand: { type: string, description: 'Brand to present, if the AP has several' }
+        callReason: { type: string, description: Must be within the delegation }
+
+    Header:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: string }
+
+    Outcome:
+      type: string
+      enum: [announced, branded, plain_refresh_pending, plain_approval_pending, plain_refused, plain_timeout, plain_no_evidence, plain_unbound]
+      description: |
+        announced – the PASSporT was announced to the VCE-T and returned without waiting; the final outcome arrives in the call report.
+        branded – the VCE-T answered and supplied header material.
+        plain_refused – the VCE-T refuses traffic from this VCE-O, or rejected the PASSporT or its certificate.
+        plain_refresh_pending – the VCE-T held no copy and could not fetch one in time. A VCE-T holding a stale copy verifies against it and refreshes afterwards.
+        plain_approval_pending – the terminating network has the brand registered but its approval is outstanding; the VCE-O tells the AP through the callback.
+        plain_timeout – the VCE-T did not answer within the budget.
+        plain_no_evidence – no valid evidence (revoked, expired) or the network lists no VCE-T and this VCE-O neither shares an operator nor has its own arrangement with the network's VCE-T.
+        plain_unbound – a backup VCE-O with no sticky binding for this network.
+
+    CallResponse:
+      type: object
+      required: [callId, outcome, headers]
+      properties:
+        callId: { $ref: '#/components/schemas/CallId' }
+        passport: { $ref: '#/components/schemas/OvcPassport' }
+        outcome: { $ref: '#/components/schemas/Outcome' }
+        headers:
+          type: array
+          description: Header material other than the OVC PASSporT, present only where the VCE-T's capability entry says it supplies it.
+          items: { $ref: '#/components/schemas/Header' }
+        vceT: { $ref: '#/components/schemas/PartyId' }
+        route: { $ref: '#/components/schemas/Route' }
+
+    Route:
+      type: object
+      description: |
+        Routing directive from the VCE-T, for when the call must pass through a particular gateway (for example so that a particular party can sign it).
+        The gateway is named by its Trust Registry identifier, never by a raw address; the VCE-O resolves it in the Trust Registry and follows directives only to gateways the VCE-T has published as permitted.
+        The OSP routes accordingly, or, where the OSP has handed routing to another party, that party follows it.
+      required: [gateway, strength]
+      properties:
+        gateway: { $ref: '#/components/schemas/PartyId' }
+        strength:
+          type: string
+          enum: [required, preferred]
+          description: required – the call is branded only via this gateway; otherwise it goes plain by its normal route. preferred – branding works either way.
+        reason: { type: string, description: 'Why, e.g. signing by a particular party' }
+        sticky: { type: boolean, description: On sticky-routing networks the directive is recorded with the AP's VCE-T binding and replicated to backups. }
+
+    OvcPassport:
+      type: string
+      description: |
+        Compact STIR PASSporT (JWS, ES256) signed by the home VCE-O under the AP's call-signing certificate. A standard RCD PASSporT (RFC 8225 with the RFC 9795 rcd and crn claims): orig, dest and iat binding calling number, called number and time, and the Rich Call Data for display. No OVC claim and no URL. Logos and call reasons go by reference with integrity values, not inline.
+        Carried in band in the STIR Identity header (RFC 8224) by the OSP and out of band to the VCE-T; the same artefact on both paths, and its digest is the call ID.
+        The certificate (x5u) names the AP, names this VCE-O as key manager, is limited to the delegated numbers (TNAuthList, RFC 8226) and to Rich Call Data that is both vetted and delegated, and chains to the scheme root. A verifier holding only the PASSporT learns which VCE-O signed it and that the caller holds a credential for the calling number. A verifier that also applies the certificate's claim constraints learns that the name shown was vetted.
+        Naming the VCE-O: a dedicated non-critical certificate extension carries the VCE-O's Trust Registry identifier. The subject fields identify the AP only.
+        Limiting names: the issuer fills the Enhanced JWT Claim Constraints extension (RFC 9118) from current vets and delegations, never from the certificate request. rcd is in mustInclude, with each permitted rcd object in permittedValues. Where rcd points to a logo, rcdi is in mustInclude too, with its permitted values listed (RFC 9795). A PASSporT whose rcd or rcdi matches no permitted value is invalid. RFC 9118 makes the extension non-critical, so verifiers that do not recognise it ignore it; a VCE-T must apply it. The certificate must not also carry the older JWT Claim Constraints extension of RFC 8226 (RFC 9118 section 6).
+        Writing the value: each permitted object is written in the deterministic form of RFC 8225 section 9. This proposal adds two rules that RFC 8225 does not have: names are in Unicode NFC, and non-ASCII characters are written as UTF-8, not escaped. The PASSporT uses the same form and the two are compared byte for byte.
+        Any listed name may be used with any listed number. Where a business ties a name to particular numbers, it has one certificate per name, holding that name's numbers.
+        A business that wants a name kept out of a readable certificate can have rcdi digests listed in place of the rcd text. A VCE-T then needs the evidence to register the name, and a short name can be guessed from its digest.
+        Call reasons (crn) are not constrained here; the VCE-T checks them against the delegation.
+      x-open: Who assigns the object identifier of the extension naming the VCE-O; certificate lifetime; how verifiers outside the ecosystem treat the scheme root.
+
+    CurrencyStatement:
+      type: string
+      description: Compact JWS signed by the VCE-O over the AP's current evidence digest and the PASSporT digest, sent with every announcement, so a VCE-T notices a missed update on the next call.
+
+    CallEvidence:
+      type: object
+      required: [passportDigest, evidence]
+      properties:
+        passportDigest: { $ref: '#/components/schemas/Digest' }
+        evidence: { $ref: '#/components/schemas/EvidenceBundle' }
+        delegation: { $ref: '#/components/schemas/Delegation' }
+        validUntil: { type: string, format: date-time }
+
+    DeliveryReport:
+      type: object
+      required: [callId, outcome, at]
+      properties:
+        callId: { $ref: '#/components/schemas/CallId' }
+        outcome:
+          type: string
+          enum: [issued, timed_out, network_accepted, displayed, refused, plain_refresh_pending, plain_approval_pending, plain_route_not_followed, plain_passport_mismatch, failed]
+          description: Graded by what the terminating network reports; a network that reports nothing per call yields only issued or timed_out. plain_passport_mismatch – the in-band PASSporT differed from the validated one, so the call was not branded.
+        tier:
+          type: string
+          enum: [verified, lower_confidence]
+          description: verified – in-band PASSporT digest matched the validated one. lower_confidence – header lost; matched on the signed calling number, called number and time, first use only.
+        displayRecord: { type: string, description: 'Signed display record from the network, where it provides one; usable for settlement.' }
+        at: { type: string, format: date-time }
+        network: { type: string }
+        vceT: { $ref: '#/components/schemas/PartyId' }

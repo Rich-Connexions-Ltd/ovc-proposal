@@ -1,0 +1,6 @@
+{
+  "method": "POST",
+  "path": "/aps/EUID:GBCH.01234567/authorisations",
+  "bodyDigest": "sha256-23juDYGdpUaa0SHAfxc9GBu4DGpKo_9B297NpFPYi2Q",
+  "body": "{\"role\":\"osp\",\"party\":\"https://platform.example\",\"numbers\":[\"+442079460101\"],\"names\":[\"Example Trading\"],\"expiresAt\":\"2027-06-01T00:00:00Z\"}"
+}

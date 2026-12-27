@@ -1,0 +1,39 @@
+{
+  "iat": 1803859200,
+  "exp": 1811635200,
+  "parties": [
+    {
+      "id": "https://spree.example",
+      "name": "Spree Example Numbers",
+      "roles": [
+        "va"
+      ],
+      "certificates": [
+        "w1aX11kxMGbOHKdcbq7-fGc3oN_Kvoawl6q3wLsTaRM"
+      ],
+      "versions": [
+        "v0.21"
+      ],
+      "endpoints": {
+        "api": "https://spree.example",
+        "webhooks": "https://spree.example/ovc/webhooks"
+      },
+      "signingKeys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "FMkB7MsCNFx8UZPdN-dx9g8WMn5ltbJDm_688DI87tA",
+          "y": "XgqBCGj0K-Cw5NyMVVr77qVcUkfLYKWz9JqhtTVigYw"
+        }
+      ],
+      "accreditations": [
+        {
+          "subject": "number",
+          "jurisdiction": "DE",
+          "until": "2027-12-31",
+          "grantedBy": "Example Germany Policy Administrator"
+        }
+      ]
+    }
+  ]
+}

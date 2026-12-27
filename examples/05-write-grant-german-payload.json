@@ -1,0 +1,13 @@
+{
+  "iss": "https://platform.example",
+  "sub": "EUID:GBCH.01234567",
+  "aud": "https://accounts.rcnx.example",
+  "va": "https://spree.example",
+  "numbers": [
+    "+493023125101"
+  ],
+  "jurisdiction": "DE",
+  "iat": 1803895200,
+  "exp": 1805104800,
+  "jti": "c7d471b6-f205-4fe4-8750-8759b73e299d"
+}

@@ -1,0 +1,10 @@
+{
+  "chain": [
+    "AP certificate (PEM)",
+    "CA certificate (PEM)"
+  ],
+  "notAfter": "2027-03-02T09:00:00Z",
+  "restsOn": [
+    "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
+  ]
+}

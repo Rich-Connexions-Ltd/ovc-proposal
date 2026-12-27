@@ -1,0 +1,28 @@
+{
+  "about": "For whoever writes a reader of the new list. Make each change to examples/00-trust-registry-payload.json, sign the result with a key of your own and give it to your reader. In a path, the first part is a party's identifier, or a member of the list itself. `use all`: use every entry, without what you do not know. `skip`: use every entry but that of `party`, which then counts as not on the list. `refuse`: go on with the list that you hold.",
+  "cases": [
+    {"what": "nothing is changed", "change": [], "then": "use all"},
+    {"what": "a role that the reader does not know, alone", "change": [{"set": ["https://vceo.example", "roles"], "to": ["new-role"]}], "then": "skip", "party": "https://vceo.example"},
+    {"what": "a role that the reader does not know, beside one that it does", "change": [{"set": ["https://vceo.example", "roles"], "to": ["vce-o", "new-role"]}], "then": "use all"},
+    {"what": "a member that the reader does not know, and that is not marked", "change": [{"set": ["https://vceo.example", "motto"], "to": "We call"}], "then": "use all"},
+    {"what": "a member that the reader does not know, and that is marked", "change": [{"set": ["https://vceo.example", "suspended"], "to": true}, {"set": ["https://vceo.example", "mustUnderstand"], "to": ["suspended"]}], "then": "skip", "party": "https://vceo.example"},
+    {"what": "a member that the reader does not know, inside an accreditation, and that is not marked", "change": [{"set": ["https://harbour.example", "accreditations", 0, "reference"], "to": "A-17"}], "then": "use all"},
+    {"what": "a member that the reader does not know, inside an accreditation, and that is marked", "change": [{"set": ["https://harbour.example", "accreditations", 0, "onlyFor"], "to": "mobile numbers"}, {"set": ["https://harbour.example", "mustUnderstand"], "to": ["accreditations/onlyFor"]}], "then": "skip", "party": "https://harbour.example"},
+    {"what": "a job that the reader does not know, beside others that it does", "change": [{"set": ["https://harbour.example", "accreditations", 0, "subject"], "to": "new-job"}], "then": "use all"},
+    {"what": "a job that the reader does not know, and that is the only one", "change": [{"set": ["https://quayside.example", "accreditations", 0, "subject"], "to": "new-job"}], "then": "skip", "party": "https://quayside.example"},
+    {"what": "a mark on a member that the reader knows", "change": [{"set": ["https://harbour.example", "mustUnderstand"], "to": ["accreditations/until"]}], "then": "use all"},
+    {"what": "a version that the reader does not know, beside one that it does", "change": [{"set": ["https://vceo.example", "versions"], "to": ["v0.22rc1", "v0.21"]}], "then": "use all"},
+    {"what": "an entry without versions, whose addresses are whole", "change": [{"remove": ["https://vceo.example", "versions"]}], "then": "use all"},
+    {"what": "a value that the reader does not know", "change": [{"set": ["https://vcet.example", "foreignVceOs"], "to": "some"}], "then": "skip", "party": "https://vcet.example"},
+    {"what": "a member that the role needs is missing", "change": [{"remove": ["https://operator.example", "network"]}], "then": "skip", "party": "https://operator.example"},
+    {"what": "no roles at all", "change": [{"remove": ["https://vceo.example", "roles"]}], "then": "skip", "party": "https://vceo.example"},
+    {"what": "a last day that does not exist", "change": [{"set": ["https://harbour.example", "accreditations", 0, "until"], "to": "2027-02-30"}], "then": "skip", "party": "https://harbour.example"},
+    {"what": "a signing key that is not on its curve", "change": [{"set": ["https://vceo.example", "signingKeys", 0, "y"], "to": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}], "then": "skip", "party": "https://vceo.example"},
+    {"what": "a certificate that is in two entries", "change": [{"set": ["https://vceo.example", "certificates", 0], "to": "P50b8SHSFxwih0_hhA7e2nEv_PjKohmqCUBxidNJaNc"}], "then": "refuse"},
+    {"what": "a certificate that is in two entries, one of which is skipped", "change": [{"set": ["https://vceo.example", "certificates", 0], "to": "P50b8SHSFxwih0_hhA7e2nEv_PjKohmqCUBxidNJaNc"}, {"set": ["https://vceo.example", "suspended"], "to": true}, {"set": ["https://vceo.example", "mustUnderstand"], "to": ["suspended"]}], "then": "refuse"},
+    {"what": "an identifier that is in two entries", "change": [{"set": ["https://vceo.example", "id"], "to": "https://vcet.example"}], "then": "refuse"},
+    {"what": "a member of the list itself that the reader does not know, and that is not marked", "change": [{"set": ["note"], "to": "Happy new year"}], "then": "use all"},
+    {"what": "a member of the list itself that the reader does not know, and that is marked", "change": [{"set": ["scope"], "to": "test calls"}, {"set": ["mustUnderstand"], "to": ["scope"]}], "then": "refuse"},
+    {"what": "no list of parties", "change": [{"remove": ["parties"]}], "then": "refuse"}
+  ]
+}

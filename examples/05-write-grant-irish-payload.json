@@ -1,0 +1,13 @@
+{
+  "iss": "https://platform.example",
+  "sub": "EUID:GBCH.01234567",
+  "aud": "https://accounts.rcnx.example",
+  "va": "https://twoislands.example",
+  "numbers": [
+    "+353205550101"
+  ],
+  "jurisdiction": "IE",
+  "iat": 1803895200,
+  "exp": 1805104800,
+  "jti": "0c9f4e27-5b1d-4f68-9a3e-7d2c8b6a1f54"
+}

@@ -1,0 +1,9 @@
+{
+  "versions": [
+    {
+      "version": "v0.21",
+      "status": "development",
+      "definitions": "https://docs.rcnx.example"
+    }
+  ]
+}

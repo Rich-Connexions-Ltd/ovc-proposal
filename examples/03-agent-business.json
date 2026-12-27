@@ -1,0 +1,30 @@
+{
+  "apId": "EUID:GBCH.01234567",
+  "legalName": "EXAMPLE TRADING LIMITED",
+  "roleEndsAt": "2027-12-31T00:00:00Z",
+  "vets": [
+    {
+      "digest": "sha256-47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+      "subject": "identity",
+      "va": "https://vetter.example",
+      "status": "current",
+      "expiresAt": "2028-03-01T10:00:00Z"
+    }
+  ],
+  "proposals": [
+    {
+      "role": "osp",
+      "party": "https://platform.example",
+      "numbers": [
+        "+442079460101"
+      ],
+      "names": [
+        "Example Trading"
+      ],
+      "expiresAt": "2027-12-31T00:00:00Z",
+      "authorisationId": "7d0b9a34-2c1e-4f5a-8b66-91e3c0d4a527",
+      "status": "proposed",
+      "proposedBy": "https://quayside.example"
+    }
+  ]
+}

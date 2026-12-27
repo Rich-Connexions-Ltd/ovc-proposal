@@ -1,0 +1,1656 @@
+openapi: 3.0.3
+info:
+  title: Brand Registration
+  description: |
+    This API provides the ability to associate a calling party number with a human-readable string that is displayed to the callee on their device screen instead of the calling number.
+
+    # Introduction
+
+    Consumers of this API can associate calling party numbers with a human-readable string that is to be displayed to the callee on their device screen instead of the calling number. This allows the callee to recognize the caller even if the calling party number is not registered in the callee's device and increases the likelihood of the call being answered.
+
+    Brand Registration API could be useful in scenarios such as:
+    - Telesales
+    - Customer Support
+    - Outreach efforts of NGOs.
+    - Calls placed by authorities or government institutions for official matters.
+
+    # Relevant terms and definitions
+    * **phoneNumber** and **phoneNumberAlternate**: A pair of phone numbers representing the caller. Depending on the caller's networks access setup , only phoneNumber or both phoneNumber & phoneNumberAlternate may be used to uniquely identify the caller. The values typically correspond to parameters used in telecom signalling protocols, e.g. PAI and FROM headers in SIP.
+    * **status**: Status of the registration in the service provider's system.
+    * **expiresAt**: The date in RFC 3339 / ISO 8601 compliant format to indicate when the brand registration is scheduled to expire. At this date, registration status is moved to ``expired``. The provided value shall be in the future, otherwise service provider shall reject the request.
+    * **createdAt**: Timestamp at which the Brand Registration has been created. It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+    * **updatedAt**: Timestamp at which the Brand Registration has been last updated. It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+    * **displayName**: A human-readable string that is to be displayed to the callee on their device screen instead of the calling number. The service provider may apply further validations to the provided value to avoid improper use, e.g. profanity check, and reject the request as a result.
+    * **displayAsset**: A visual asset (e.g. a logo, image or video) that is to be displayed to the callee on their device screen instead of the calling number. Support of the visual asset depends on the service provider and callee's device. If the service provider does not support the parameter, it SHALL clearly document the limitation and SHOULD silently ignore the parameter if received. The service provider may apply further validations to the visual asset to avoid improper use, e.g. indecency, and reject the request as a result.
+    * **customerId** : A string to represent the owner of the displayName, e.g. a commercial brand or an institution. The service provider may apply further validations to the provided value, e.g. check against a preapproved list, and reject the request as a result.
+    * **campaignName** : A string to represent the logical grouping the brand registration for business or reporting purposes. The service provider may apply further validations to the provided value, e.g. check against a preapproved list, and reject the request as a result.
+    * **verifyCallerAction**: Optional parameter to indicate if the service provider shall verify a call before branding. If the parameter is not provided, every call from a registered phone number is branded. If the parameter is provided, the brand owner must call the Verified Caller API /pre-announce endpoint before each call they intend to make. In this case the service provider shall only brand verified calls. Parameter value indicates the action to be taken by the service provider if the call is not verified. In case of 'DO_NOT_BRAND', service provider shall continue the call without branding. In case of 'BLOCK_UNVERIFIED', service provider shall drop the call.
+    * **quota**: Maximum number of branded calls allowed for the registration.
+    * **quotaThreshold**: Number of branded calls at which customer is notified that a quota threshold has been reached.
+    * **callPurpose**: Calls' Purpose classification of the registration.
+    * **Notification URL and token**:  The API consumer may provide a callback URL (`sink`) on which notifications about events related to given brand registration(eg. calls with brand information) can be received from the API provider. This is an optional parameter. The notification will be sent as a CloudEvent compliant message.
+    If `sink` is included, it is RECOMMENDED for the client to provide as well the `sinkCredential` property to protect the notification endpoint. In the current version, `sinkCredential.credentialType` MUST be set to `ACCESSTOKEN` if `sinkCredential` is provided or to `PRIVATE_KEY_JWT` if authentication information is pre-shared.
+
+    # API Functionality
+
+    The API exposes the following endpoints/operations:
+
+    - `/registrations` :
+      - **POST** operation creates a new registration and returns a registration identifier.
+      - **GET** operation reads existing registrations from the brand registration service
+    - `/registrations/{registrationId}` :
+      - **PUT** operation updates an existing registration identified by the registrationId in the brand registration service
+      - **GET** operation reads an existing registration identified by the registrationId from the brand registration service
+      - **DEL** operation deletes an existing registration identified by the registrationId from the brand registration service
+
+    <!-- CAMARA:MANDATORY:authorization-and-authentication:BEGIN -->
+
+    # Authorization and authentication
+
+    The "Camara Security and Interoperability Profile" provides details of how an API consumer requests an access token. Please refer to Identity and Consent Management (https://github.com/camaraproject/IdentityAndConsentManagement/) for the released version of the profile.
+
+    The specific authorization flows to be used will be agreed upon during the onboarding process, happening between the API consumer and the API provider, taking into account the declared purpose for accessing the API, whilst also being subject to the prevailing legal framework dictated by local legislation.
+
+    In cases where personal data is processed by the API and users can exercise their rights through mechanisms such as opt-in and/or opt-out, the use of three-legged access tokens is mandatory. This ensures that the API remains in compliance with privacy regulations, upholding the principles of transparency and user-centric privacy-by-design.
+    <!-- CAMARA:MANDATORY:authorization-and-authentication:END -->
+
+    <!-- CAMARA:MANDATORY:additional-error-responses:BEGIN -->
+
+    # Additional CAMARA error responses
+
+    The list of error codes in this API specification is not exhaustive. Therefore the API specification MAY not document some non-mandatory error statuses as indicated in `CAMARA API Design Guide`.
+
+    Please refer to the `CAMARA_common.yaml` of the Commonalities Release associated to this API version for a complete list of error responses. The applicable Commonalities Release can be identified from the `x-camara-commonalities` field, the changelog and the metadata of the released API version.
+
+    As a specific rule, error `501 - NOT_IMPLEMENTED` can be only a possible error response if it is explicitly documented in the API.
+    <!-- CAMARA:MANDATORY:additional-error-responses:END -->
+
+    <!-- CAMARA:MANDATORY:request-body-strictness:BEGIN -->
+
+    # Request body strictness
+
+    This API rejects requests with JSON request bodies that contain properties not declared in this specification, at any nesting level. Unknown properties result in a `400 INVALID_ARGUMENT` response.
+    <!-- CAMARA:MANDATORY:request-body-strictness:END -->
+  version: 0.2.0
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+  x-camara-commonalities: 0.9.0
+servers:
+  - url: '{apiRoot}/brand-registration/v0.2'
+    variables:
+      apiRoot:
+        default: http://localhost:9091
+        description: API root, defined by the service provider, e.g. `api.example.com` or `api.example.com/somepath`
+tags:
+  - name: Create Brand Registration
+    description: Create Brand Registration Information for a Calling Party
+  - name: Update Brand Registration
+    description: Update Existing Brand Registration Information for a Calling Party
+  - name: Read Brand Registration
+    description: Read Existing Brand Registration Information for a Calling Party
+  - name: Delete Brand Registration
+    description: Delete Existing Brand Registration Information for a Calling Party
+  - name: Call Branded Notifications Callback
+    description: Notifications callback invoked by the API provider for registration lifecycle and call branding events if a registration has opted in with `sink`.
+externalDocs:
+  description: Product documentation at CAMARA
+  url: https://github.com/camaraproject/VerifiedCaller
+paths:
+  /registrations:
+    post:
+      tags:
+        - Create Brand Registration
+      summary: Register new brand information in the service platform
+      description: |-
+        Register new brand information with optional call verification request. If the request includes the `sink` (and optionally `sinkCredential`) property, the API provider will deliver event notifications related to this resource to the supplied sink for as long as the resource exists.
+        If `sink` is provided but the API provider does not support notification delivery, the request MUST be rejected with `422 EVENT_NOTIFICATIONS_NOT_SUPPORTED` and the resource MUST NOT be created. The consumer can then retry without `sink` (e.g. fall back to polling via `GET /registrations/{registrationId}`).
+      operationId: createRegistration
+      parameters:
+        - $ref: '#/components/parameters/x-correlator'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrUpdateRegistrationRequest'
+            examples:
+              INPUT_SINGLE_PHONE_NUMBER:
+                $ref: '#/components/examples/INPUT_SINGLE_PHONE_NUMBER'
+              INPUT_TWO_PHONE_NUMBERS:
+                $ref: '#/components/examples/INPUT_TWO_PHONE_NUMBERS'
+              INPUT_WITH_NOTIFICATIONS_ACCESSTOKEN:
+                $ref: '#/components/examples/INPUT_WITH_NOTIFICATIONS_ACCESSTOKEN'
+              INPUT_WITH_NOTIFICATIONS_PRIVATE_KEY_JWT:
+                $ref: '#/components/examples/INPUT_WITH_NOTIFICATIONS_PRIVATE_KEY_JWT'
+      callbacks:
+        notifications:
+          '{$request.body#/sink}':
+            post:
+              tags:
+                - Call Branded Notifications Callback
+              summary: Notifications callback for registration lifecycle and call branding events
+              description: |
+                Important: this endpoint is to be implemented by the API consumer.
+                The API provider will call this endpoint whenever an event occurs that is associated with
+                a brand registration that opted in with `sink`. The events that merit a notification are defined
+                in the API specific event schema.
+              operationId: registrationCreationNotification
+              parameters:
+                - $ref: '#/components/parameters/x-correlator'
+              requestBody:
+                required: true
+                content:
+                  application/cloudevents+json:
+                    schema:
+                      $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+                    examples:
+                      CALL_BRANDED_EVENT:
+                        $ref: '#/components/examples/CALL_BRANDED_EVENT'
+                      BRAND_REGISTRATION_STATUS_EVENT:
+                        $ref: '#/components/examples/BRAND_REGISTRATION_STATUS_EVENT'
+                      QUOTA_EXHAUSTED_EVENT:
+                        $ref: '#/components/examples/QUOTA_EXHAUSTED_EVENT'
+                      QUOTA_THRESHOLD_REACHED_EVENT:
+                        $ref: '#/components/examples/QUOTA_THRESHOLD_REACHED_EVENT'
+              responses:
+                '204':
+                  description: Successful notification
+                  headers:
+                    x-correlator:
+                      $ref: '#/components/headers/x-correlator'
+                '400':
+                  $ref: '#/components/responses/BadRequest400'
+                '401':
+                  $ref: '#/components/responses/Unauthenticated401'
+                '403':
+                  $ref: '#/components/responses/PermissionDenied403'
+                '410':
+                  $ref: '#/components/responses/SinkGone410'
+                '429':
+                  $ref: '#/components/responses/TooManyRequests429'
+              security:
+                - {}
+                - notificationsBearerAuth: []
+      responses:
+        '201':
+          $ref: '#/components/responses/SuccessfulRecord'
+        '400':
+          $ref: '#/components/responses/CreateOrUpdateResourceBadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthenticated401'
+        '403':
+          $ref: '#/components/responses/PermissionDenied403'
+        '404':
+          $ref: '#/components/responses/IdentifierNotFound404'
+        '409':
+          $ref: '#/components/responses/AlreadyExists409'
+        '422':
+          $ref: '#/components/responses/CreateOrUpdateResourceUnprocessableEntity422'
+        '429':
+          $ref: '#/components/responses/TooManyRequests429'
+      security:
+        - openId:
+            - brand-registration:create
+    get:
+      tags:
+        - Read Brand Registration
+      summary: Read existing brand registrations from the service platform
+      description: |
+        Read existing brand registrations from the service platform.
+
+        ## Filtering
+
+        The following query parameters are RECOMMENDED filters for this
+        operation. They are all optional. API providers MAY implement any
+        subset of them based on their capabilities; the supported set for a
+        given provider is documented on that provider's Exposition Gateway
+        "Getting Started" page (filter support is not intended to be
+        discovered through HTTP error responses).
+
+        - `customerId` - filter by enterprise/brand owner identifier.
+        - `displayName` - filter by the display name registered for the brand.
+        - `status` - filter by registration status.
+        - `createdAt.lte` - filter by lower createdAt date-time.
+        - `createdAt.gte` - filter by greater createdAt date-time.
+        - `updatedAt.lte` - filter by lower updatedAt date-time.
+        - `updatedAt.gte` - filter by greater updatedAt date-time.
+        - `expiresAt` - filter by expiresAt date.
+        - `terminatingCountryCode` - filter by terminating country code.
+        - `callPurpose` - filter by call purpose.
+
+        When more than one filter is provided, results MUST match all of
+        them (logical AND).
+
+        Regardless of the filters supplied, an authenticated client only
+        ever receives registrations it owns; filters narrow the result set,
+        they never expose another tenant's data. In particular, `customerId`
+        is interpreted within the scope of the authenticated client.
+      operationId: readRegistrations
+      parameters:
+        - $ref: '#/components/parameters/x-correlator'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/CustomerIdFilter'
+        - $ref: '#/components/parameters/DisplayNameFilter'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/CreatedAtBeforeFilter'
+        - $ref: '#/components/parameters/CreatedAtAfterFilter'
+        - $ref: '#/components/parameters/UpdatedAtBeforeFilter'
+        - $ref: '#/components/parameters/UpdatedAtAfterFilter'
+        - $ref: '#/components/parameters/ExpiresAtFilter'
+        - $ref: '#/components/parameters/TerminatingCountryCodeFilter'
+        - $ref: '#/components/parameters/CallPurposeFilter'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessfulRecords200'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthenticated401'
+        '403':
+          $ref: '#/components/responses/PermissionDenied403'
+        '429':
+          $ref: '#/components/responses/TooManyRequests429'
+      security:
+        - openId:
+            - brand-registration:read
+  /registrations/{registrationId}:
+    get:
+      tags:
+        - Read Brand Registration
+      summary: Read an existing brand registration from the service platform
+      description: Read an existing brand registration from the service platform
+      operationId: readRegistration
+      parameters:
+        - $ref: '#/components/parameters/x-correlator'
+        - description: Unique identifier of a registration created in the service platform
+          in: path
+          name: registrationId
+          required: true
+          schema:
+            $ref: '#/components/schemas/RegistrationId'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessfulRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthenticated401'
+        '403':
+          $ref: '#/components/responses/PermissionDenied403'
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound404'
+        '429':
+          $ref: '#/components/responses/TooManyRequests429'
+      security:
+        - openId:
+            - brand-registration:read
+    delete:
+      tags:
+        - Delete Brand Registration
+      summary: Delete an existing brand registration from the service platform
+      description: Delete an existing brand registration from the service platform
+      operationId: deleteRegistration
+      parameters:
+        - $ref: '#/components/parameters/x-correlator'
+        - description: Unique identifier of a registration created in the service platform
+          in: path
+          name: registrationId
+          required: true
+          schema:
+            $ref: '#/components/schemas/RegistrationId'
+      responses:
+        '204':
+          $ref: '#/components/responses/SuccessfulNoContent204'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthenticated401'
+        '403':
+          $ref: '#/components/responses/PermissionDenied403'
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound404'
+        '429':
+          $ref: '#/components/responses/TooManyRequests429'
+      security:
+        - openId:
+            - brand-registration:delete
+    put:
+      tags:
+        - Update Brand Registration
+      summary: Update an existing brand registration in the service platform
+      description: |-
+        Update an existing brand registration by fully replacing existing data with the content of the request. The service provider may consider certain parameters of the registration data immutable and hence reject the update request, in which case the API consumer would need to delete and (re)create the registration anew.
+        If the request includes the `sink` (and optionally `sinkCredential`) property, the API provider will deliver event notifications related to this resource to the supplied sink for as long as the resource exists. As is the case with other parameters, service provider may consider `sink` and/or `sinkCredential` immutable and hence reject the update request.
+        If an update request removes the `sink` from existing registration data, the API provider must stop creating further notifications. If an update request adds/updates/removes `sinkCredential` for an existing registration data, the API provider must comply with the change in the credentials.
+        If `sink` is provided but the API provider does not support notification delivery, the request MUST be rejected with `422 EVENT_NOTIFICATIONS_NOT_SUPPORTED` and the resource MUST NOT be updated. The consumer can then retry without `sink` (e.g. fall back to polling via `GET /registrations/{registrationId}`).
+      operationId: updateRegistration
+      parameters:
+        - $ref: '#/components/parameters/x-correlator'
+        - description: Unique identifier of a registration created in the service platform
+          in: path
+          name: registrationId
+          required: true
+          schema:
+            $ref: '#/components/schemas/RegistrationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrUpdateRegistrationRequest'
+            examples:
+              INPUT_SINGLE_PHONE_NUMBER:
+                $ref: '#/components/examples/INPUT_SINGLE_PHONE_NUMBER'
+              INPUT_TWO_PHONE_NUMBERS:
+                $ref: '#/components/examples/INPUT_TWO_PHONE_NUMBERS'
+              INPUT_WITH_NOTIFICATIONS_ACCESSTOKEN:
+                $ref: '#/components/examples/INPUT_WITH_NOTIFICATIONS_ACCESSTOKEN'
+              INPUT_WITH_NOTIFICATIONS_PRIVATE_KEY_JWT:
+                $ref: '#/components/examples/INPUT_WITH_NOTIFICATIONS_PRIVATE_KEY_JWT'
+      callbacks:
+        notifications:
+          '{$request.body#/sink}':
+            post:
+              tags:
+                - Call Branded Notifications Callback
+              summary: Notifications callback for registration lifecycle and call branding events
+              description: |
+                Important: this endpoint is to be implemented by the API consumer.
+                The API provider will call this endpoint whenever an event occurs that is associated with
+                a brand registration that opted in with `sink`. The events that merit a notification are defined
+                in the API specific event schema.
+              operationId: registrationUpdateNotification
+              parameters:
+                - $ref: '#/components/parameters/x-correlator'
+              requestBody:
+                required: true
+                content:
+                  application/cloudevents+json:
+                    schema:
+                      $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+                    examples:
+                      CALL_BRANDED_EVENT:
+                        $ref: '#/components/examples/CALL_BRANDED_EVENT'
+                      BRAND_REGISTRATION_STATUS_EVENT:
+                        $ref: '#/components/examples/BRAND_REGISTRATION_STATUS_EVENT'
+                      QUOTA_EXHAUSTED_EVENT:
+                        $ref: '#/components/examples/QUOTA_EXHAUSTED_EVENT'
+                      QUOTA_THRESHOLD_REACHED_EVENT:
+                        $ref: '#/components/examples/QUOTA_THRESHOLD_REACHED_EVENT'
+              responses:
+                '204':
+                  description: Successful notification
+                  headers:
+                    x-correlator:
+                      $ref: '#/components/headers/x-correlator'
+                '400':
+                  $ref: '#/components/responses/BadRequest400'
+                '401':
+                  $ref: '#/components/responses/Unauthenticated401'
+                '403':
+                  $ref: '#/components/responses/PermissionDenied403'
+                '410':
+                  $ref: '#/components/responses/SinkGone410'
+                '429':
+                  $ref: '#/components/responses/TooManyRequests429'
+              security:
+                - {}
+                - notificationsBearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessfulRecord'
+        '400':
+          $ref: '#/components/responses/CreateOrUpdateResourceBadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthenticated401'
+        '403':
+          $ref: '#/components/responses/PermissionDenied403'
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound404'
+        '409':
+          $ref: '#/components/responses/AlreadyExists409'
+        '422':
+          $ref: '#/components/responses/CreateOrUpdateResourceUnprocessableEntity422'
+        '429':
+          $ref: '#/components/responses/TooManyRequests429'
+      security:
+        - openId:
+            - brand-registration:update
+components:
+  securitySchemes:
+    openId:
+      description: OpenID Connect authentication
+      type: openIdConnect
+      openIdConnectUrl: https://example.com/.well-known/openid-configuration
+    notificationsBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: '{$request.body#/sinkCredential.credentialType}'
+      description: |
+        Bearer token for notification delivery. Token format is determined
+        by `sinkCredential.credentialType` in the subscription request.
+  parameters:
+    CustomerIdFilter:
+      name: customerId
+      in: query
+      required: false
+      description: |
+        Optional filter. Restrict results to registrations matching the given `customerId`.
+        Always interpreted within the scope of the authenticated client.
+      schema:
+        $ref: '#/components/schemas/CustomerId'
+    DisplayNameFilter:
+      name: displayName
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations matching the given `displayName`.
+      schema:
+        $ref: '#/components/schemas/DisplayName'
+    StatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations in the given `status`.
+      schema:
+        $ref: '#/components/schemas/Status'
+    CreatedAtBeforeFilter:
+      name: createdAt.lte
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations for which creation date-time is lower or equal than the given createdAt date-time.
+      schema:
+        $ref: '#/components/schemas/CreatedAt'
+    CreatedAtAfterFilter:
+      name: createdAt.gte
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations for which creation date-time is greater or equal than the given createdAt date-time.
+      schema:
+        $ref: '#/components/schemas/CreatedAt'
+    UpdatedAtBeforeFilter:
+      name: updatedAt.lte
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations for which last update date-time is lower or equal than the given updatedAt date-time.
+      schema:
+        $ref: '#/components/schemas/UpdatedAt'
+    UpdatedAtAfterFilter:
+      name: updatedAt.gte
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations for which last update date-time is greater or equal than the given updatedAt date-time.
+      schema:
+        $ref: '#/components/schemas/UpdatedAt'
+    ExpiresAtFilter:
+      name: expiresAt
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations matching the given expiresAt date.
+      schema:
+        $ref: '#/components/schemas/ExpiresAt'
+    TerminatingCountryCodeFilter:
+      name: terminatingCountryCode
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations matching the given `terminatingCountryCode`.
+      schema:
+        $ref: '#/components/schemas/TerminatingCountryCode'
+    CallPurposeFilter:
+      name: callPurpose
+      in: query
+      required: false
+      description: Optional filter. Restrict results to registrations matching the given call Purpose.
+      schema:
+        $ref: '#/components/schemas/CallPurpose'
+    x-correlator:
+      name: x-correlator
+      in: header
+      description: Correlation id for the different services
+      schema:
+        $ref: '#/components/schemas/XCorrelator'
+    page:
+      name: page
+      in: query
+      description: |
+        Requested page number. Pages are 1-indexed. Values below 1 are rejected with `400 INVALID_ARGUMENT`.
+      required: false
+      schema:
+        $ref: '#/components/schemas/Page'
+    perPage:
+      name: perPage
+      in: query
+      description: |
+        Number of resources to return per page. Values outside the allowed range are rejected with `400 INVALID_ARGUMENT`.
+      required: false
+      schema:
+        $ref: '#/components/schemas/PerPage'
+  headers:
+    X-Total-Count:
+      description: Total number of resources matching the query. Mirrors `pagination.totalCount` in the response body.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 100000
+    X-Total-Pages:
+      description: Total number of pages. Mirrors `pagination.totalPages` in the response body.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000
+    x-correlator:
+      description: Correlation id for the different services
+      schema:
+        $ref: '#/components/schemas/XCorrelator'
+  schemas:
+    PhoneNumber:
+      description: A public identifier addressing a telephone subscription. In mobile networks it corresponds to the MSISDN (Mobile Station International Subscriber Directory Number). In order to be globally unique it has to be in international format according to ITU-T E.164 standard.
+      type: string
+      pattern: ^\+[1-9][0-9]{4,14}$
+      maxLength: 16
+      example: '+123456789'
+    RegistrationId:
+      type: string
+      format: uuid
+      maxLength: 256
+      description: Unique identifier of a registration created in the service platform
+      example: 9e765f76-8037-4e5f-ba5d-e0c87c09a320
+    Status:
+      type: string
+      description: Status of the registration
+      enum:
+        - pending
+        - active
+        - inactive
+        - expired
+      example: pending
+    ExpiresAt:
+      type: string
+      description: The date, in RFC 3339 / ISO 8601 compliant format "YYYY-MM-DD", from which the Brand Registration will expired.
+      format: date
+      example: '2023-07-03'
+      maxLength: 10
+    CreatedAt:
+      type: string
+      format: date-time
+      maxLength: 64
+      description: Timestamp at which the Brand Registration has been created. It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+      example: '2018-04-05T17:31:00Z'
+    UpdatedAt:
+      type: string
+      format: date-time
+      maxLength: 64
+      description: Timestamp at which the Brand Registration has been last updated. It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+      example: '2018-04-05T17:31:00Z'
+    CustomerId:
+      type: string
+      maxLength: 64
+      description: Unique customer identifier for a brand
+      example: Customer1
+    DisplayName:
+      type: string
+      maxLength: 32
+      description: Brand information that will be displayed for the calling party
+      example: Company X Call Center
+    DisplayAsset:
+      type: string
+      format: uri
+      description: |
+        Resource URI for a visual asset (e.g. a logo, image or video) that is to be displayed to the called party. The URI MAY be in IMS-style and include semicolon-separated URI parameters in accordance with SIP / RFC 3261 conventions (e.g. ';purpose=icon'). This URI is a logical identifier inside the service provider's network and is not guaranteed to be resolvable by general-purpose HTTP clients. Support of the DisplayAsset depends on the service provider and called party's device.
+      maxLength: 2048
+      example: https://ims.operator-name.com/brand-logo.bmp;purpose=icon
+    VerifyCallerAction:
+      type: string
+      description: Indicates if Antispoofing feature is enabled for the A-party, if enabled what action to take in case antispoofing check fails. Absence of parameter means feature not enabled.
+      example: DO_NOT_BRAND
+      enum:
+        - BLOCK_UNVERIFIED
+        - DO_NOT_BRAND
+    TerminatingCountryCode:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 999
+      description: Country Code of the called number according to ITU-T E.164 format
+      example: 44
+    CampaignName:
+      type: string
+      description: Logical name to group a set of calling party numbers under a brand for a specific purpose, e.g. special charging
+      example: Company X New Year Sales
+      maxLength: 64
+    Quota:
+      type: integer
+      format: int32
+      description: Maximum number of branded calls allowed for the registration
+      minimum: 1
+      maximum: 1000000000
+      example: 100000
+    CallPurpose:
+      type: string
+      description: Calls' Purpose classification of the registration. This list of purposes can be completed by the API provider with new purposes they wish to propose and make visible to the API consumer.
+      maxLength: 50
+      example: Survey
+      enum:
+        - Customer-Service
+        - Survey
+        - Telemarketing
+        - Debt-Collection
+        - Charity
+        - Informational
+        - Do-Not-Originate
+    QuotaThreshold:
+      type: integer
+      format: int32
+      description: Number of branded calls at which customer is notifed that the quota threshold has been reached.
+      minimum: 1
+      maximum: 1000000000
+      example: 100000
+    CreateOrUpdateRegistrationRequest:
+      type: object
+      description: Request object to create or update (replace) a brand registration
+      required:
+        - phoneNumber
+        - displayName
+        - terminatingCountryCode
+      properties:
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        phoneNumberAlternate:
+          $ref: '#/components/schemas/PhoneNumber'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+        displayAsset:
+          $ref: '#/components/schemas/DisplayAsset'
+        customerId:
+          $ref: '#/components/schemas/CustomerId'
+        verifyCallerAction:
+          $ref: '#/components/schemas/VerifyCallerAction'
+        terminatingCountryCode:
+          $ref: '#/components/schemas/TerminatingCountryCode'
+        campaignName:
+          $ref: '#/components/schemas/CampaignName'
+        callPurpose:
+          $ref: '#/components/schemas/CallPurpose'
+        sink:
+          type: string
+          format: uri
+          maxLength: 2048
+          pattern: ^https:\/\/.+$
+          description: |
+            The HTTPS URL where event notifications for this registration will be delivered.
+            Omit this field (and `sinkCredential`) to create the registration without event notifications.
+          example: https://endpoint.example.com/sink
+        sinkCredential:
+          $ref: '#/components/schemas/SinkCredential'
+    RegistrationRecord:
+      type: object
+      description: Object to represent a single brand registration in the service platform
+      required:
+        - registrationId
+        - phoneNumber
+        - displayName
+        - terminatingCountryCode
+      properties:
+        registrationId:
+          $ref: '#/components/schemas/RegistrationId'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        phoneNumberAlternate:
+          $ref: '#/components/schemas/PhoneNumber'
+        status:
+          $ref: '#/components/schemas/Status'
+        createdAt:
+          $ref: '#/components/schemas/CreatedAt'
+        updatedAt:
+          $ref: '#/components/schemas/UpdatedAt'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+        displayAsset:
+          $ref: '#/components/schemas/DisplayAsset'
+        customerId:
+          $ref: '#/components/schemas/CustomerId'
+        verifyCallerAction:
+          $ref: '#/components/schemas/VerifyCallerAction'
+        terminatingCountryCode:
+          $ref: '#/components/schemas/TerminatingCountryCode'
+        campaignName:
+          $ref: '#/components/schemas/CampaignName'
+        quota:
+          $ref: '#/components/schemas/Quota'
+        quotaThreshold:
+          $ref: '#/components/schemas/QuotaThreshold'
+        callPurpose:
+          $ref: '#/components/schemas/CallPurpose'
+        sink:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: |
+            The sink URL registered for event notifications on this registration, if any.
+            `sinkCredential` is deliberately not echoed in responses for security reasons.
+          example: https://endpoint.example.com/sink
+    RegistrationRecords:
+      type: object
+      description: Paginated response wrapping a list of brand registration records.
+      required:
+        - registrations
+        - pagination
+      properties:
+        registrations:
+          type: array
+          maxItems: 1000
+          description: An array of registration objects returned in this response
+          items:
+            $ref: '#/components/schemas/RegistrationRecord'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    BrandRegistrationEventType:
+      type: string
+      description: |
+        Enum of event type strings emitted by the Brand Registration API.
+        Follows the CAMARA reverse-DNS convention `org.camaraproject.<api-name>.<event-version>.<event-name>`.
+      enum:
+        - org.camaraproject.brand-registration.v0.call-branded
+        - org.camaraproject.brand-registration.v0.status-changed
+        - org.camaraproject.brand-registration.v0.quota-threshold-reached
+        - org.camaraproject.brand-registration.v0.quota-exhausted
+    BrandRegistrationNotificationEvent:
+      description: |
+        Notification event group for the Brand Registration API.
+        Extends the CloudEvent envelope and constrains `type` to the set of event types
+        defined by this API. Adding a new event type only requires updating
+        `BrandRegistrationEventType` and the discriminator mapping below — the CloudEvent
+        base never changes.
+      allOf:
+        - $ref: '#/components/schemas/CloudEvent'
+        - type: object
+          properties:
+            type:
+              $ref: '#/components/schemas/BrandRegistrationEventType'
+      discriminator:
+        propertyName: type
+        mapping:
+          org.camaraproject.brand-registration.v0.call-branded: '#/components/schemas/EventCallBranded'
+          org.camaraproject.brand-registration.v0.status-changed: '#/components/schemas/EventStatusChanged'
+          org.camaraproject.brand-registration.v0.quota-threshold-reached: '#/components/schemas/EventQuotathresholdReached'
+          org.camaraproject.brand-registration.v0.quota-exhausted: '#/components/schemas/EventQuotaExhausted'
+    EventCallBranded:
+      description: Event emitted when a call associated with a brand registration has been successfully branded.
+      allOf:
+        - $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CallBrandedEventData'
+    EventStatusChanged:
+      description: Event emitted when the status of a brand registration changes.
+      allOf:
+        - $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/StatusChangedEventData'
+    EventQuotathresholdReached:
+      description: Event emitted when the quota threshold of branded calls has been reached.
+      allOf:
+        - $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/QuotaThresholdReachedEventData'
+    EventQuotaExhausted:
+      description: Event emitted when the quota of branded calls has been exhausted.
+      allOf:
+        - $ref: '#/components/schemas/BrandRegistrationNotificationEvent'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/QuotatExhaustedEventData'
+    CallBrandedEventData:
+      type: object
+      description: |
+        Event payload describing a successfully branded call.
+        The CloudEvent envelope's `time` carries when the call was branded.
+      required:
+        - registrationId
+      properties:
+        registrationId:
+          $ref: '#/components/schemas/RegistrationId'
+        strategy:
+          type: string
+          enum:
+            - SMS
+            - BRAND_DISPLAY
+          description: Branding strategy applied to the call.
+          example: BRAND_DISPLAY
+        displayNameUsed:
+          $ref: '#/components/schemas/DisplayName'
+        preAnnouncementId:
+          type: string
+          format: uuid
+          maxLength: 256
+          description: |
+            Optional. The identifier of the originating pre-announcement, as returned
+            in the `AnnouncementInfo` response of `POST /pre-announce` (verified-caller API).
+            Present when pre-announcement was used to initiate the branded call.
+            Absent when the call was branded automatically without pre-announcement
+            (e.g. no `verifyCallerAction` was configured at registration).
+          example: 9e765f76-8037-4e5f-ba5d-e0c87c09a320
+    StatusChangedEventData:
+      type: object
+      description: |
+        Event payload describing a Registration status changed.
+        The CloudEvent envelope's `time` carries when the status has been changed.
+      required:
+        - registrationId
+        - status
+      properties:
+        registrationId:
+          $ref: '#/components/schemas/RegistrationId'
+        status:
+          $ref: '#/components/schemas/Status'
+    QuotaThresholdReachedEventData:
+      type: object
+      description: |
+        Event payload describing a quota threshold of branded calls has been reached. The branded calls quota for the concerned registration will be reached soon.
+        The CloudEvent envelope's `time` carries when the status has been changed.
+      required:
+        - registrationId
+        - quotaThreshold
+      properties:
+        registrationId:
+          $ref: '#/components/schemas/RegistrationId'
+        quotaThreshold:
+          $ref: '#/components/schemas/QuotaThreshold'
+    QuotatExhaustedEventData:
+      type: object
+      description: |
+        Event payload describing a branded calls quota has been exhausted. The upcoming phone calls will no longer be branded.
+        The CloudEvent envelope's `time` carries when the status has been changed.
+      required:
+        - registrationId
+        - quota
+      properties:
+        registrationId:
+          $ref: '#/components/schemas/RegistrationId'
+        quota:
+          $ref: '#/components/schemas/Quota'
+    XCorrelator:
+      type: string
+      description: Correlator string, UUID format recommended but any string matching the pattern can be used
+      pattern: ^[a-zA-Z0-9-_:;.\/<>{}]{0,256}$
+      maxLength: 256
+      example: b4333c46-49c0-4f62-80d7-f0ef930f1c46
+    Page:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+      default: 1
+      description: Current page number (1-indexed).
+      example: 1
+    PerPage:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 100
+      default: 20
+      description: Number of items per page.
+      example: 20
+    TotalCount:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647
+      description: Total number of items matching the query, after filters applied. MAY be omitted where a full count query is prohibitively expensive.
+      example: 87
+    TotalPages:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647
+      description: Total number of pages. Equals ceil(totalCount / perPage). MAY be omitted where totalCount is omitted.
+      example: 5
+    Pagination:
+      description: Pagination details helping to navigate through paged results efficiently.
+      type: object
+      properties:
+        page:
+          $ref: '#/components/schemas/Page'
+        perPage:
+          $ref: '#/components/schemas/PerPage'
+        totalCount:
+          $ref: '#/components/schemas/TotalCount'
+        totalPages:
+          $ref: '#/components/schemas/TotalPages'
+    ErrorInfo:
+      type: object
+      description: A structured error response providing details about a failed request, including the HTTP status code, an error code, and a human-readable message
+      required:
+        - status
+        - code
+        - message
+      properties:
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: HTTP response status code
+        code:
+          type: string
+          maxLength: 96
+          description: A human-readable code to describe the error
+        message:
+          type: string
+          maxLength: 512
+          description: A human-readable description of what the event represents
+    SinkCredential:
+      description: A sink credential provides authentication or authorization information necessary to enable delivery of events to a target.
+      type: object
+      properties:
+        credentialType:
+          type: string
+          enum:
+            - ACCESSTOKEN
+            - PRIVATE_KEY_JWT
+          description: |
+            The type of the credential - MUST be set to ACCESSTOKEN or PRIVATE_KEY_JWT for now
+      discriminator:
+        propertyName: credentialType
+        mapping:
+          ACCESSTOKEN: '#/components/schemas/AccessTokenCredential'
+          PRIVATE_KEY_JWT: '#/components/schemas/PrivateKeyJWTCredential'
+      required:
+        - credentialType
+    AccessTokenCredential:
+      type: object
+      description: An access token credential. This type of credential is meant to be used by API Consumers that have limited capabilities to handle authorization requests.
+      allOf:
+        - $ref: '#/components/schemas/SinkCredential'
+        - type: object
+          properties:
+            accessToken:
+              description: REQUIRED. An access token is a token granting access to the target resource.
+              type: string
+              maxLength: 4096
+              writeOnly: true
+            accessTokenExpiresUtc:
+              type: string
+              format: date-time
+              maxLength: 64
+              description: |
+                REQUIRED. An absolute (UTC) timestamp at which the token shall be considered expired.
+                In the case of an ACCESS_TOKEN_EXPIRED termination reason, implementation should notify the client before the expiration date.
+                If the access token is a JWT and registered "exp" (Expiration Time) claim is present, the two expiry times should match.
+                It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+              example: '2023-07-03T12:27:08.312Z'
+            accessTokenType:
+              description: REQUIRED. Type of the access token (See [OAuth 2.0](https://tools.ietf.org/html/rfc6749#section-7.1)).
+              type: string
+              writeOnly: true
+              enum:
+                - bearer
+          required:
+            - accessToken
+            - accessTokenExpiresUtc
+            - accessTokenType
+    PrivateKeyJWTCredential:
+      type: object
+      description: Use PRIVATE_KEY_JWT to get an access token. This type of credential is to be used by clients that have an authorization server.
+      allOf:
+        - $ref: '#/components/schemas/SinkCredential'
+        - type: object
+          properties:
+            clientId:
+              description: The client ID used to authenticate when requesting an access token using PRIVATE_KEY_JWT.
+              type: string
+              maxLength: 128
+              writeOnly: true
+            tokenUri:
+              description: The URI where to request an access token using PRIVATE_KEY_JWT.
+              type: string
+              format: uri
+              maxLength: 2048
+              pattern: ^https:\/\/.+$
+              writeOnly: true
+            jwksUri:
+              description: The URI used to request the public key to verify that the JWT assertion was signed by PRIVATE_KEY_JWT.
+              type: string
+              format: uri
+              maxLength: 2048
+              pattern: ^https:\/\/.+$
+              readOnly: true
+    Source:
+      type: string
+      format: uri-reference
+      minLength: 1
+      maxLength: 2048
+      description: |
+        Identifies the context in which an event happened - be a non-empty `URI-reference` like:
+        - URI with a DNS authority:
+          * https://github.com/cloudevents
+          * mailto:cncf-wg-serverless@lists.cncf.io
+        - Universally-unique URN with a UUID:
+          * urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66
+        - Application-specific identifier:
+          * /cloudevents/spec/pull/123
+          * 1-555-123-4567
+      example: https://notificationSendServer12.example.com
+    DateTime:
+      type: string
+      format: date-time
+      maxLength: 64
+      description: Timestamp. It must follow [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339#section-5.6) and must have time zone.
+      example: '2018-04-05T17:31:00Z'
+    CloudEvent:
+      type: object
+      description: |
+        CloudEvents 1.0 specification envelope.
+        This schema is the stable base for all CAMARA event notifications.
+        It imposes no constraints on `type` values or `data` structure —
+        those concerns belong to the API-specific and lifecycle group schemas.
+      required:
+        - id
+        - source
+        - specversion
+        - type
+        - time
+      properties:
+        id:
+          type: string
+          maxLength: 256
+          description: Identifier of this event, unique within the source context.
+        source:
+          $ref: '#/components/schemas/Source'
+        type:
+          type: string
+          maxLength: 512
+          description: |
+            Identifies the event type. CAMARA APIs use reverse-DNS notation:
+            `org.camaraproject.<api-name>.<event-version>.<event-name>`
+            The api-name segment makes each type globally unique across API groups.
+        specversion:
+          type: string
+          description: Version of the specification to which this event conforms (must be 1.0 if it conforms to cloudevents 1.0.2 version)
+          enum:
+            - '1.0'
+        datacontenttype:
+          type: string
+          description: media-type that describes the event payload encoding, must be "application/json" for CAMARA APIs
+          enum:
+            - application/json
+        data:
+          type: object
+          description: Event details payload. Structure is defined by each concrete event schema.
+        time:
+          $ref: '#/components/schemas/DateTime'
+  responses:
+    SuccessfulRecord:
+      description: Success response with a brand registration record
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegistrationRecord'
+          examples:
+            RECORD_SINGLE_PHONE_NUMBER:
+              summary: Device identified by phoneNumber
+              description: Registration for a device, identified by a phone number
+              value:
+                registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+                phoneNumber: '+123456789'
+                status: pending
+                expiresAt: '2023-07-03'
+                terminatingCountryCode: 44
+                displayName: Company X Calling
+                customerId: Customer1
+                verifyCallerAction: DO_NOT_BRAND
+                quota: 100000
+                quotaThreshold: 95000
+                callPurpose: Survey
+            RECORD_TWO_PHONE_NUMBERS:
+              summary: Device identified by phoneNumber & phoneNumberAlternate
+              description: A registration for a device, identified by both a phone number and a phone number alternate
+              value:
+                registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+                phoneNumber: '+123456789'
+                phoneNumberAlternate: '+123456790'
+                status: pending
+                expiresAt: '2023-07-03'
+                terminatingCountryCode: 44
+                displayName: Company Y Calling
+                displayAsset: https://ims.operator-name.com/brand-logo.bmp;purpose=icon
+                customerId: Customer2
+                verifyCallerAction: DO_NOT_BRAND
+                quota: 100000
+                quotaThreshold: 95000
+                callPurpose: Survey
+    SuccessfulRecords200:
+      description: Success response with one or more brand registration records
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+        X-Total-Count:
+          $ref: '#/components/headers/X-Total-Count'
+        X-Total-Pages:
+          $ref: '#/components/headers/X-Total-Pages'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegistrationRecords'
+          examples:
+            ALL_RECORDS_RETURNED:
+              summary: All records returned in a single page
+              description: A total of two registration records available, all returned in a single page based on perPage parameter in the request
+              value:
+                registrations:
+                  - registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+                    phoneNumber: '+123456789'
+                    status: pending
+                    expiresAt: '2023-07-03'
+                    terminatingCountryCode: 44
+                    displayName: Company X Calling
+                    displayAsset: https://ims.operator-name.com/brand-logo.bmp;purpose=icon
+                    customerId: Customer1
+                    verifyCallerAction: DO_NOT_BRAND
+                    quota: 100000
+                    quotaThreshold: 95000
+                    callPurpose: Survey
+                  - registrationId: ea77c42f-fa5e-4612-cb43-d502ae794833
+                    phoneNumber: '+123456790'
+                    phoneNumberAlternate: '+123456791'
+                    status: pending
+                    expiresAt: '2023-07-03'
+                    terminatingCountryCode: 44
+                    displayName: Company Y Calling
+                    customerId: Customer2
+                    verifyCallerAction: BLOCK_UNVERIFIED
+                    quota: 100000
+                    quotaThreshold: 95000
+                    callPurpose: Survey
+                pagination:
+                  page: 1
+                  perPage: 20
+                  totalCount: 2
+                  totalPages: 1
+            LAST_PAGE_OF_RECORDS_RETURNED:
+              summary: Last page of records returned
+              description: A total of thirty-two registration records available, last two are returned in the last (fourth) page based on page and perPage parameters in the request
+              value:
+                registrations:
+                  - registrationId: ea77c42f-fa5e-4612-cb43-d502ae794862
+                    phoneNumber: '+123456889'
+                    status: pending
+                    expiresAt: '2023-07-03'
+                    terminatingCountryCode: 44
+                    displayName: Company X Calling
+                    displayAsset: https://ims.operator-name.com/brand-logo.bmp;purpose=icon
+                    customerId: Customer1
+                    verifyCallerAction: DO_NOT_BRAND
+                    quota: 100000
+                    quotaThreshold: 95000
+                    callPurpose: Survey
+                  - registrationId: ea77c42f-fa5e-4612-cb43-d502ae794863
+                    phoneNumber: '+123456890'
+                    phoneNumberAlternate: '+123456891'
+                    status: pending
+                    expiresAt: '2023-07-03'
+                    terminatingCountryCode: 44
+                    displayName: Company Y Calling
+                    customerId: Customer2
+                    verifyCallerAction: BLOCK_UNVERIFIED
+                    quota: 100000
+                    quotaThreshold: 95000
+                    callPurpose: Survey
+                pagination:
+                  page: 4
+                  perPage: 10
+                  totalCount: 32
+                  totalPages: 4
+    SuccessfulNoContent204:
+      description: Successful response with no content
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+    CreateOrUpdateResourceBadRequest400:
+      description: Problem with the client request
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 400
+                  code:
+                    enum:
+                      - INVALID_ARGUMENT
+                      - OUT_OF_RANGE
+                      - INVALID_PROTOCOL
+                      - INVALID_CREDENTIAL
+                      - INVALID_TOKEN
+                      - INVALID_SINK
+          examples:
+            GENERIC_400_INVALID_ARGUMENT:
+              $ref: '#/components/examples/GENERIC_400_INVALID_ARGUMENT'
+            GENERIC_400_OUT_OF_RANGE:
+              $ref: '#/components/examples/GENERIC_400_OUT_OF_RANGE'
+            GENERIC_400_INVALID_PROTOCOL:
+              $ref: '#/components/examples/GENERIC_400_INVALID_PROTOCOL'
+            GENERIC_400_INVALID_CREDENTIAL:
+              $ref: '#/components/examples/GENERIC_400_INVALID_CREDENTIAL'
+            GENERIC_400_INVALID_TOKEN:
+              $ref: '#/components/examples/GENERIC_400_INVALID_TOKEN'
+            GENERIC_400_INVALID_SINK:
+              $ref: '#/components/examples/GENERIC_400_INVALID_SINK'
+    RegistrationNotFound404:
+      description: Not found
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 404
+                  code:
+                    enum:
+                      - BRAND_REGISTRATION.REGISTRATION_NOT_FOUND
+          examples:
+            BRAND_REGISTRATION_404_REGISTRATION_NOT_FOUND:
+              summary: Registration not found
+              description: The service platform is not able to identify the registration using the registrationId parameter
+              value:
+                status: 404
+                code: BRAND_REGISTRATION.REGISTRATION_NOT_FOUND
+                message: The service platform is not able to identify the specified registration
+    CreateOrUpdateResourceUnprocessableEntity422:
+      description: Unprocessable Content
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 422
+                  code:
+                    enum:
+                      - SERVICE_NOT_APPLICABLE
+                      - EVENT_NOTIFICATIONS_NOT_SUPPORTED
+          examples:
+            GENERIC_422_SERVICE_NOT_APPLICABLE:
+              $ref: '#/components/examples/GENERIC_422_SERVICE_NOT_APPLICABLE'
+            GENERIC_422_EVENT_NOTIFICATIONS_NOT_SUPPORTED:
+              $ref: '#/components/examples/GENERIC_422_EVENT_NOTIFICATIONS_NOT_SUPPORTED'
+    BadRequest400:
+      description: Bad Request
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 400
+                  code:
+                    enum:
+                      - INVALID_ARGUMENT
+          examples:
+            GENERIC_400_INVALID_ARGUMENT:
+              $ref: '#/components/examples/GENERIC_400_INVALID_ARGUMENT'
+    Unauthenticated401:
+      description: Unauthorized
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 401
+                  code:
+                    enum:
+                      - UNAUTHENTICATED
+          examples:
+            GENERIC_401_UNAUTHENTICATED:
+              $ref: '#/components/examples/GENERIC_401_UNAUTHENTICATED'
+    PermissionDenied403:
+      description: Forbidden
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 403
+                  code:
+                    enum:
+                      - PERMISSION_DENIED
+          examples:
+            GENERIC_403_PERMISSION_DENIED:
+              $ref: '#/components/examples/GENERIC_403_PERMISSION_DENIED'
+    TooManyRequests429:
+      description: Too Many Requests
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 429
+                  code:
+                    enum:
+                      - TOO_MANY_REQUESTS
+          examples:
+            GENERIC_429_TOO_MANY_REQUESTS:
+              $ref: '#/components/examples/GENERIC_429_TOO_MANY_REQUESTS'
+    IdentifierNotFound404:
+      description: Not found
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 404
+                  code:
+                    enum:
+                      - IDENTIFIER_NOT_FOUND
+          examples:
+            GENERIC_404_IDENTIFIER_NOT_FOUND:
+              $ref: '#/components/examples/GENERIC_404_IDENTIFIER_NOT_FOUND'
+    AlreadyExists409:
+      description: Conflict
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 409
+                  code:
+                    enum:
+                      - ALREADY_EXISTS
+          examples:
+            GENERIC_409_ALREADY_EXISTS:
+              $ref: '#/components/examples/GENERIC_409_ALREADY_EXISTS'
+    SinkGone410:
+      description: Gone
+      headers:
+        x-correlator:
+          $ref: '#/components/headers/x-correlator'
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorInfo'
+              - type: object
+                properties:
+                  status:
+                    enum:
+                      - 410
+                  code:
+                    enum:
+                      - GONE
+          examples:
+            GENERIC_410_GONE:
+              $ref: '#/components/examples/GENERIC_410_GONE'
+  examples:
+    INPUT_SINGLE_PHONE_NUMBER:
+      summary: Device identified by phoneNumber
+      description: Registration for a device identified by a phone number
+      value:
+        phoneNumber: '+123456789'
+        expiresAt: '2023-07-03'
+        terminatingCountryCode: 44
+        displayName: Company X Calling
+        customerId: Customer1
+        verifyCallerAction: DO_NOT_BRAND
+        callPurpose: Survey
+    INPUT_TWO_PHONE_NUMBERS:
+      summary: Device identified by phoneNumber & phoneNumberAlternate
+      description: Registration for a device, identified by a phone number & phone number alternate
+      value:
+        phoneNumber: '+123456789'
+        phoneNumberAlternate: '+123456790'
+        expiresAt: '2023-07-03'
+        terminatingCountryCode: 44
+        displayName: Company Y Calling
+        displayAsset: https://ims.operator-name.com/brand-logo.bmp;purpose=icon
+        customerId: Customer2
+        verifyCallerAction: DO_NOT_BRAND
+        callPurpose: Survey
+    INPUT_WITH_NOTIFICATIONS_ACCESSTOKEN:
+      summary: Registration with notifications (ACCESSTOKEN credential)
+      description: |
+        A registration with opt in for CloudEvent notifications.
+        The API provider will call the `sink` URL with a bearer token.
+      value:
+        phoneNumber: '+123456789'
+        expiresAt: '2023-07-03'
+        terminatingCountryCode: 44
+        displayName: Company X Calling
+        customerId: Customer1
+        verifyCallerAction: DO_NOT_BRAND
+        callPurpose: Survey
+        sink: https://endpoint.example.com/sink
+        sinkCredential:
+          credentialType: ACCESSTOKEN
+          accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+          accessTokenExpiresUtc: '2026-07-03T12:27:08.312Z'
+          accessTokenType: bearer
+    INPUT_WITH_NOTIFICATIONS_PRIVATE_KEY_JWT:
+      summary: Registration with notifications (PRIVATE_KEY_JWT credential)
+      description: |
+        A registration with opt in for CloudEvent notifications using PRIVATE_KEY_JWT.
+        Authorization server details (token endpoint, client ID, JWKS URL) are shared out-of-band
+        between the consumer and the API provider during onboarding.
+      value:
+        phoneNumber: '+123456789'
+        expiresAt: '2023-07-03'
+        terminatingCountryCode: 44
+        displayName: Company X Calling
+        customerId: Customer1
+        verifyCallerAction: DO_NOT_BRAND
+        callPurpose: Survey
+        sink: https://endpoint.example.com/sink
+        sinkCredential:
+          credentialType: PRIVATE_KEY_JWT
+    CALL_BRANDED_EVENT:
+      summary: Call branded event
+      description: Notification emitted when a call associated with a brand registration has been successfully branded.
+      value:
+        id: 83a0cf3a-f3ae-4f3b-9d3b-1e19c6e7f8a0
+        source: https://service-provider.com/brand-registration/v0/registrations
+        specversion: '1.0'
+        type: org.camaraproject.brand-registration.v0.call-branded
+        datacontenttype: application/json
+        time: '2026-04-22T14:30:00Z'
+        data:
+          registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+          strategy: BRAND_DISPLAY
+          displayNameUsed: Company X Calling
+          preAnnouncementId: 9e765f76-8037-4e5f-ba5d-e0c87c09a320
+    BRAND_REGISTRATION_STATUS_EVENT:
+      summary: Registration Status Changed event
+      description: Notification emitted when a brand registration status has changed.
+      value:
+        id: 83a0cf3a-f3ae-4f3b-9d3b-1e19c6e7f8a0
+        source: https://service-provider.com/brand-registration/v0/registrations
+        specversion: '1.0'
+        type: org.camaraproject.brand-registration.v0.status-changed
+        datacontenttype: application/json
+        time: '2026-04-22T14:30:00Z'
+        data:
+          registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+          status: pending
+    QUOTA_EXHAUSTED_EVENT:
+      summary: Branded calls quota exhausted event
+      description: Notification emitted when branded calls quota has been exhausted.
+      value:
+        id: 83a0cf3a-f3ae-4f3b-9d3b-1e19c6e7f8a0
+        source: https://service-provider.com/brand-registration/v0/registrations
+        specversion: '1.0'
+        type: org.camaraproject.brand-registration.v0.quota-exhausted
+        datacontenttype: application/json
+        time: '2026-04-22T14:30:00Z'
+        data:
+          registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+          quota: 100000
+    QUOTA_THRESHOLD_REACHED_EVENT:
+      summary: Quota threshold of branded calls reached event
+      description: Notification emitted when quota threshold of branded calls has been reached.
+      value:
+        id: 83a0cf3a-f3ae-4f3b-9d3b-1e19c6e7f8a0
+        source: https://service-provider.com/brand-registration/v0/registrations
+        specversion: '1.0'
+        type: org.camaraproject.brand-registration.v0.quota-threshold-reached
+        datacontenttype: application/json
+        time: '2026-04-22T14:30:00Z'
+        data:
+          registrationId: ea77c42f-fa5e-4612-cb43-d502ae794832
+          quotaThreshold: 95000
+    GENERIC_400_INVALID_ARGUMENT:
+      description: Invalid Argument. Generic Syntax Exception
+      value:
+        status: 400
+        code: INVALID_ARGUMENT
+        message: Client specified an invalid argument, request body or query param.
+    GENERIC_401_UNAUTHENTICATED:
+      description: Request cannot be authenticated and a new authentication is required
+      value:
+        status: 401
+        code: UNAUTHENTICATED
+        message: Request not authenticated due to missing, invalid, or expired credentials. A new authentication is required.
+    GENERIC_403_PERMISSION_DENIED:
+      description: Permission denied. OAuth2 token access does not have the required scope or when the user fails operational security
+      value:
+        status: 403
+        code: PERMISSION_DENIED
+        message: Client does not have sufficient permissions to perform this action.
+    GENERIC_429_TOO_MANY_REQUESTS:
+      description: Access to the API has been temporarily blocked due to rate or spike arrest limits being reached
+      value:
+        status: 429
+        code: TOO_MANY_REQUESTS
+        message: Rate limit reached.
+    GENERIC_400_OUT_OF_RANGE:
+      description: Out of Range. Specific Syntax Exception used when a given field has a pre-defined range or a invalid filter criteria combination is requested
+      value:
+        status: 400
+        code: OUT_OF_RANGE
+        message: Client specified an invalid range.
+    GENERIC_400_INVALID_PROTOCOL:
+      description: Invalid protocol for events subscription management
+      value:
+        status: 400
+        code: INVALID_PROTOCOL
+        message: Only HTTP is supported
+    GENERIC_400_INVALID_CREDENTIAL:
+      description: Invalid sink credential type
+      value:
+        status: 400
+        code: INVALID_CREDENTIAL
+        message: Only Access token or Private key JWT are supported
+    GENERIC_400_INVALID_TOKEN:
+      description: Invalid access token in the sink credential
+      value:
+        status: 400
+        code: INVALID_TOKEN
+        message: Access token in sink credential is invalid or expired
+    GENERIC_400_INVALID_SINK:
+      description: Invalid sink value
+      value:
+        status: 400
+        code: INVALID_SINK
+        message: sink not valid for the specified protocol
+    GENERIC_404_IDENTIFIER_NOT_FOUND:
+      description: The identifier cannot be matched to a device or phone number
+      value:
+        status: 404
+        code: IDENTIFIER_NOT_FOUND
+        message: The identifier is not found.
+    GENERIC_409_ALREADY_EXISTS:
+      description: Trying to create an existing resource
+      value:
+        status: 409
+        code: ALREADY_EXISTS
+        message: The resource that a client tried to create already exists.
+    GENERIC_422_SERVICE_NOT_APPLICABLE:
+      description: Service not applicable for the provided identifier
+      value:
+        status: 422
+        code: SERVICE_NOT_APPLICABLE
+        message: The service is not available for the provided identifier.
+    GENERIC_422_EVENT_NOTIFICATIONS_NOT_SUPPORTED:
+      description: The API provider does not support event notification delivery for this resource
+      value:
+        status: 422
+        code: EVENT_NOTIFICATIONS_NOT_SUPPORTED
+        message: Notification delivery is not supported by this API provider. Retry the request without the sink field.
+    GENERIC_410_GONE:
+      description: Use in notifications flow to allow API Consumer to indicate that its callback is no longer available
+      value:
+        status: 410
+        code: GONE
+        message: Access to the target resource is no longer available.

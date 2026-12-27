@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ovc-verify"
+version = "0.1.0.dev0"
+description = "Exemplar code for a proposal by Rich Connexions that nobody has approved: how to check a verified call"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["cryptography>=43", "jsonschema>=4.23", "pyyaml>=6", "webauthn>=2.5"]
+
+[project.optional-dependencies]
+demo = ["fastapi>=0.115", "httpx>=0.27", "uvicorn>=0.30"]
+test = ["ovc-verify[demo]", "pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["ovc_verify*", "demo_vce_t*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

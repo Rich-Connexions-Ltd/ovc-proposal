@@ -1,0 +1,5 @@
+{
+  "status": 403,
+  "code": "not-ready",
+  "detail": "there is no certificate for this name and number yet"
+}

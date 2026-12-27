@@ -1,0 +1,11 @@
+{
+  "id": "https://vcet.example",
+  "port": 8080,
+  "definitions": "api",
+  "certificate": "vce-t.crt",
+  "key": "vce-t.key",
+  "roots": [{"certificate": "root.crt", "revoked": "https://accounts.rcnx.example/v0.21/revoked-certificates"}],
+  "trustRegistry": "https://accounts.rcnx.example/v0.21/trust-registry",
+  "operator": {"id": "https://operator.example", "address": "https://api.operator.example", "token": "ask the operator", "countryCode": 44,
+               "camara": "0.1.0"}
+}

@@ -1,0 +1,16 @@
+{
+  "callId": "https://vceo.example:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg",
+  "passport": "eyJhbGciOiJFUzI1NiIs…",
+  "currencyStatement": "eyJhbGciOiJFUzI1NiIs…",
+  "calling": "+442079460101",
+  "called": "+447700900123",
+  "network": "https://operator.example",
+  "time": "2027-03-01T10:00:00Z",
+  "apId": "EUID:GBCH.01234567",
+  "digest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+  "certificate": [
+    "MIIB… (AP certificate)",
+    "MIIB… (CA certificate)"
+  ],
+  "brand": "Example Trading"
+}

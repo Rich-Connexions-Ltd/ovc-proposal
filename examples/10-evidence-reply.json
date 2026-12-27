@@ -1,0 +1,35 @@
+{
+  "passportDigest": "n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg",
+  "evidence": {
+    "digest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+    "status": "vetted",
+    "material": {
+      "legalName": "EXAMPLE TRADING LIMITED",
+      "registrationNumber": "01234567",
+      "brands": [
+        {
+          "name": "Example Trading"
+        }
+      ],
+      "numbers": [
+        "+442079460101"
+      ],
+      "vets": [
+        {
+          "kind": "identity",
+          "vetter": "https://vetter.example",
+          "vettedAt": "2027-03-01T10:00:00Z",
+          "jurisdiction": "GB",
+          "signature": "eyJhbGciOiJFUzI1NiIs…"
+        },
+        {
+          "kind": "rtu",
+          "vetter": "https://numbers.example",
+          "vettedAt": "2027-03-01T10:20:00Z",
+          "jurisdiction": "GB",
+          "signature": "eyJhbGciOiJFUzI1NiIs…"
+        }
+      ]
+    }
+  }
+}

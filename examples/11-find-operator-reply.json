@@ -1,0 +1,5 @@
+{
+  "status": "found",
+  "operatorId": "https://operator.example",
+  "basis": "number-range"
+}
