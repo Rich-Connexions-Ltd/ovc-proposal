@@ -10,7 +10,7 @@ The reader it has in mind is a developer at a VCE-T, the company that decides wh
 
 ## Read it in this order
 
-| | Module | The question it answers |
+| Chapter | File | The question it answers |
 |---|---|---|
 | 1 | [`signed_message.py`](ovc_verify/signed_message.py) | Is this message the one that this key signed? |
 | 2 | [`certificates.py`](ovc_verify/certificates.py) | May this certificate be used for this purpose? |
@@ -22,7 +22,7 @@ The reader it has in mind is a developer at a VCE-T, the company that decides wh
 | 8 | [`call_announcement.py`](ovc_verify/call_announcement.py) | All of these in order: may the name be shown? |
 | 9 | [`vets.py`](ovc_verify/vets.py) | Who checked the company, the number and the name? |
 
-To see the whole of it first, start with `check_announcement` in chapter 8. It is one page and names every other chapter.
+To see how they fit together first, read `check_announcement` in [`call_announcement.py`](ovc_verify/call_announcement.py), which is chapter 8. It makes all the checks on a call, in eight steps, and calls the other files for them.
 
 The AP is the company that is calling, and the OSP is its phone company. The VCE-O signs the call for them, and the VCE-T checks it for the network of the phone that is called.
 
