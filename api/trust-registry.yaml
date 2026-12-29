@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Demonstrator Trust Registry
-  version: 0.18.0
+  version: 0.18.1
   summary: The signed list of who takes part, what each may do and which keys are theirs.
   description: |
-    Draft 0.18.0, 27 December 2026, for the MWC 2027 demonstrator. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
+    Draft 0.18.1, 28 December 2026, for the MWC 2027 demonstrator. Draft 0.18.1 says how to recognise a practice company, and changes no rule. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
     beside it, unchanged, and is defined in `earlier/trust-registry-0.17.yaml`. In the new form an entry says which versions a party serves, a reader leaves out what it does not know
     unless it is marked, and the role `wallet-provider` is called `call-signing-ca`. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
     the form of the signed list, so a reader of draft 0.14 refuses a list of draft 0.15, and the other way round. Draft 0.14 lets a company join with a form as well as a file, and adds the role `joining-service` for the service with that form. A reader that checks roles against an earlier draft refuses a list with that role. Draft 0.13 puts the CA and the key that signs this list under one root. The list carries its
@@ -109,6 +109,14 @@ info:
 
     **A listing is not proof of identity.** The demonstrator's registry does not verify who a joining company is. The certificate and the key in
     the entry are needed because every service knows a caller by the one and checks its signatures with the other.
+
+    **Practice companies.** Some entries belong to no real company. A company that is trying out the APIs acts as one of them, through a page of Rich Connexions or with a program of its own.
+    - The name is `Practice Company` and a number, and the host in the identifier begins with `practice-` and the same number. No other party has such a name. The business that it acts for is
+      invented too, and is called `Practice Business` with that number.
+    - It is accredited as an Onboarding Agent and an OSP, and its requests are checked like anybody's. So a chooser that lists every accredited party shows it. Leave it out there if your
+      users should not pick it.
+    - It has the role `vce-o` but no accreditation in force for that job, and it signs no calls. So look for a VCE-O by accreditation (`subject=vce-o`) and not by role alone.
+    - If a practice business approves your company, you get the approval as from any business. You may use it for a test or ignore it.
 
     **Accreditation.** Each one names a job, a country, its last day and the Jurisdictional Policy Administrator that granted it.
     The administrator's name is a statement by Rich Connexions, which signs the list. It carries no signature of its own, so the

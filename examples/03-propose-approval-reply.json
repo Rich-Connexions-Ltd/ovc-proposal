@@ -1,0 +1,15 @@
+{
+  "role": "osp",
+  "party": "https://platform.example",
+  "numbers": [
+    "+442079460101"
+  ],
+  "names": [
+    "Example Trading"
+  ],
+  "expiresAt": "2027-12-31T00:00:00Z",
+  "authorisationId": "8b0e4d27-51c9-4f3a-a6d8-7c1f92e350b4",
+  "status": "proposed",
+  "proposedBy": "https://quayside.example",
+  "accountLink": "https://accounts.rcnx.example/account#ZXhhbXBsZSBvbmx5LCBub3QgYSByZWFsIHNlY3JldCE"
+}

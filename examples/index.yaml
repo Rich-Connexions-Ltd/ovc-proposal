@@ -16,6 +16,8 @@
 - {file: 03-choose-vce-o.json, api: account-and-evidence-store.yaml, schema: VceOChoice}
 - {file: 03-claim.json, api: account-and-evidence-store.yaml, schema: Claim}
 - {file: 03-propose-approval.json, api: account-and-evidence-store.yaml, schema: Proposal}
+- {file: 03-propose-approval-reply.json, api: account-and-evidence-store.yaml, schema: ProposalMade}
+- {file: 03-sign-in-with-link.json, api: account-and-evidence-store.yaml, schema: ProposalLink}
 - {file: 03-agent-business.json, api: account-and-evidence-store.yaml, schema: AgentBusiness}
 - {file: 03-reader.json, api: account-and-evidence-store.yaml, schema: Reader}
 - {file: 04-name-vet-payload.json, api: account-and-evidence-store.yaml, schema: Vet}

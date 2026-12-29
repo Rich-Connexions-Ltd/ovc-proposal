@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: OVC AP Account and Evidence Store API
-  version: 0.21.0
+  version: 0.22.0
   summary: The way in to the evidence store. Puts each business in control of its own account, and stores its Vets.
   description: |
-    Draft 0.21.0, 27 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.22.0, 28 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.22 adds a link to each proposal of an Onboarding Agent (`accountLink`), so that the sign-in page asks only for the passkeys of the business that the proposal is for.
     Draft 0.21 puts the version in the address, and takes it out of the three addresses of the first sign-in, which a browser opens. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`).
     Draft 0.20.5 calls the party that issues call-signing certificates the Call-Signing CA (CA for short). Only words change.
     Draft 0.20.4 lets a VCE-O issue its own certificates, on a condition for the VCE-T. No message changes.
@@ -174,6 +175,21 @@ info:
     write grants are refused, the VCE-O refuses an OSP's calls, and the CA gives a VCE-O no certificate. The holder
     gets one notice. The approval works again if the accreditation is renewed.
 
+    **The link of a proposal**
+    A person can hold passkeys for several businesses, and a sign-in challenge that names none lets the browser offer the wrong one. So the
+    answer to `proposeAuthorisation` holds `accountLink`: the address of the account page, then `#` and a secret of 32 random bytes.
+    1. The agent gives the link to the controlling party. The service sends it to nobody.
+    2. The page takes the secret out of the address and sends it with `startSignIn`. A browser does not send what follows a `#`, so the secret
+       is in no request for the page.
+    3. While the proposal waits, and for seven days at most, the challenge lists the passkeys of that business. The browser then offers no other.
+    4. Once somebody is signed in, the page asks whether the link is for that business (`checkProposalLink`), and says so if it is not.
+    A proposal waits until it is approved, turned down or withdrawn, or until its own `expiresAt`. After that, or after the seven days, the
+    link leads to the same page as the plain address, and the person signs in as they would without it. The proposal itself does not end with the link.
+
+    The link opens nothing: signing in and approving still take the passkey. Whoever holds it while it works learns that a business has an
+    account, how many passkeys it has and their identifiers, which are random. The service does not tell them which business it is.
+    An agent passes the link to the controlling party alone, keeps it out of its logs, and tells them that they can also type the address of the account page themselves.
+
     **Passkey sign-in and approval**
     To sign in, the browser asks for a challenge (`startSignIn`), and the passkey's answer opens a session
     (`openSession`). The session cookie is HttpOnly, Secure and SameSite=Strict, and ends after 30 minutes without use.
@@ -301,8 +317,16 @@ paths:
       tags: [Passkey]
       operationId: startSignIn
       summary: Ask for a sign-in challenge
-      description: Names no account, so it cannot be used to find out who has one.
+      description: |
+        Without a body it names no account, so it cannot be used to find out who has one. With the secret of a link that still works,
+        `allowCredentials` in the options lists the passkeys of every controlling party of that business, and not that of a claim. With any other secret
+        the answer is the same as without one, and does not say so.
       security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProposalLink'}
       responses:
         '200':
           description: Works once, for five minutes
@@ -341,6 +365,32 @@ paths:
       security: [{passkey: []}]
       responses:
         '204': {description: Signed out}
+  /aps/{apId}/proposal-link:
+    parameters: [{$ref: '#/components/parameters/ApId'}]
+    post:
+      tags: [Passkey]
+      operationId: checkProposalLink
+      summary: Ask whether a link is for the business that is signed in
+      description: It changes nothing. It is a POST so that the secret stands in no address.
+      security: [{passkey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProposalLink'}
+      responses:
+        '200':
+          description: It is, and this is the proposal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorisationId]
+                properties:
+                  authorisationId: {type: string, format: uuid}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {description: 'The link no longer works, or never did'}
+        '409': {description: 'The link works and is for another business. The answer does not say which'}
   /aps/{apId}/approval-challenges:
     parameters: [{$ref: '#/components/parameters/ApId'}]
     post:
@@ -621,7 +671,8 @@ paths:
       description: |
         Any time while this AP's approval of the agent is active, for a new approval or a renewal. It has no effect until a controlling
         party approves it. The accreditation of the OSP is checked as in `authorise`. It replaces a bare proposal of the same OSP from the
-        identity VA's check. The controlling party is told.
+        identity VA's check. The controlling party is told, without the link. The agent passes on `accountLink`, which is in this answer and
+        nowhere else. An agent that has lost it can withdraw the proposal and make it again.
       security: [{ecosystemParty: []}]
       requestBody:
         required: true
@@ -633,7 +684,7 @@ paths:
           description: Waiting for a controlling party
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Authorisation'}
+              schema: {$ref: '#/components/schemas/ProposalMade'}
         '403': {$ref: '#/components/responses/Problem'}
         '409': {description: 'Twenty proposals are already waiting for this AP'}
         '422': {$ref: '#/components/responses/Problem'}
@@ -1346,6 +1397,23 @@ components:
         names: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
         logo: {$ref: '#/components/schemas/Digest', description: The logo must already have a Vet for this AP}
         expiresAt: {type: string, format: date-time}
+    ProposalMade:
+      allOf:
+        - $ref: '#/components/schemas/Authorisation'
+        - type: object
+          required: [accountLink]
+          properties:
+            accountLink:
+              type: string
+              format: uri
+              pattern: '^https://[^#]+#[A-Za-z0-9_-]{43}$'
+              description: 'For the controlling party alone: the address of the account page, `#`, and the secret as in `ProposalLink`. Works for seven days at most, while the proposal waits'
+    ProposalLink:
+      type: object
+      additionalProperties: false
+      required: [secret]
+      properties:
+        secret: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: '32 random bytes in base64url without padding: what follows the `#` in `accountLink`'}
     AgentBusiness:
       type: object
       required: [apId, legalName, roleEndsAt, vets, proposals]
