@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Demonstrator Trust Registry
-  version: 0.18.1
+  version: 0.18.8
   summary: The signed list of who takes part, what each may do and which keys are theirs.
   description: |
-    Draft 0.18.1, 28 December 2026, for the MWC 2027 demonstrator. Draft 0.18.1 says how to recognise a practice company, and changes no rule. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
+    Draft 0.18.8, 30 December 2026, for the MWC 2027 demonstrator. Draft 0.18.8 takes out the note that the VCE-O and VCE-T proposals use another name for the Call-Signing CA, and changes no rule. Draft 0.18.7 says that the name of a practice company is chosen for it, so its identifier alone tells it from others, and changes no rule. Draft 0.18.6 names each address with its version, and changes no rule. Draft 0.18.5 states the limits on the answer to `trustRegistryChanged`, and changes no message. Draft 0.18.4 says that a practice company can also be a vetter, and changes no rule. Draft 0.18.3 says that a practice company can also be a number lookup service, and changes no rule. Draft 0.18.2 says that a practice company can have more roles, and changes no rule. Draft 0.18.1 says how to recognise a practice company, and changes no rule. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
     beside it, unchanged, and is defined in `earlier/trust-registry-0.17.yaml`. In the new form an entry says which versions a party serves, a reader leaves out what it does not know
     unless it is marked, and the role `wallet-provider` is called `call-signing-ca`. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
     the form of the signed list, so a reader of draft 0.14 refuses a list of draft 0.15, and the other way round. Draft 0.14 lets a company join with a form as well as a file, and adds the role `joining-service` for the service with that form. A reader that checks roles against an earlier draft refuses a list with that role. Draft 0.13 puts the CA and the key that signs this list under one root. The list carries its
@@ -111,11 +111,16 @@ info:
     the entry are needed because every service knows a caller by the one and checks its signatures with the other.
 
     **Practice companies.** Some entries belong to no real company. A company that is trying out the APIs acts as one of them, through a page of Rich Connexions or with a program of its own.
-    - The name is `Practice Company` and a number, and the host in the identifier begins with `practice-` and the same number. No other party has such a name. The business that it acts for is
-      invented too, and is called `Practice Business` with that number.
-    - It is accredited as an Onboarding Agent and an OSP, and its requests are checked like anybody's. So a chooser that lists every accredited party shows it. Leave it out there if your
+    - The host in the identifier begins with `practice-` and a number, and no other party has such an identifier. Go by that and not by the name: the name is whatever was chosen for the company that is trying the APIs, and can change.
+      The business that it acts for is invented too, and is called `Practice Business` with that number. A practice company is on the list only while somebody uses it.
+    - It can be an Onboarding Agent, an OSP, a VCE-T, an operator, a number lookup service and a vetter. For the first two it is accredited, and its requests are checked like anybody's. So a chooser that lists every accredited party shows it. Leave it out there if your
       users should not pick it.
     - It has the role `vce-o` but no accreditation in force for that job, and it signs no calls. So look for a VCE-O by accreditation (`subject=vce-o`) and not by role alone.
+    - As a vetter its accreditation has already ended. Only Rich Connexions' account service takes its Vets, and only about practice businesses. A VCE-T that checks the Vets itself finds no accreditation in force
+      and shows no name that rests on them. So look for a vetter by accreditation and not by role alone.
+    - As a number lookup service its accreditation has already ended. Only Rich Connexions' own VCE-Os ask it, and only about calls from its own practice business. So look for a lookup service by accreditation too.
+    - As a VCE-T it is an operator as well, and as an operator a VCE-T. Its entry names itself as the VCE-T of that operator. It serves one invented number, on which it is called to try these roles out.
+    - Its addresses can change several times a day, so take them from the list each time.
     - If a practice business approves your company, you get the approval as from any business. You may use it for a test or ignore it.
 
     **Accreditation.** Each one names a job, a country, its last day and the Jurisdictional Policy Administrator that granted it.
@@ -146,13 +151,13 @@ info:
     - An OSP, Onboarding Agent or VCE-O stops at once, because it acts on every call or request.
 
     **How a call-signing certificate's issuer is checked.** The Call-Signing CA checks the vets of a business and issues the certificate that its calls are signed with. Its role in this list has the
-    value `call-signing-ca`. The VCE-O and VCE-T proposals call it a Wallet Provider. The certificate that signed a call-signing certificate must be listed in
+    value `call-signing-ca`. The certificate that signed a call-signing certificate must be listed in
     `issuingCertificates` of an entry with the role `call-signing-ca`. A root that the VCE-T holds must have signed the issuer's certificate directly and not have revoked it, and that certificate and the
     call-signing certificate must both have the identifier for signing calls. The dates and limits are checked as well, as the VCE-T API proposal says.
     The root says that a CA may exist, and this list says that it takes part here. A CA needs both.
 
     **A VCE-O that issues its own certificates.** One entry may have both roles, `vce-o` and `call-signing-ca`. A certificate from it that names it as the VCE-O is its own word that
-    the name and number were vetted. So before a VCE-T shows the name, it fetches the vets from that VCE-O (`GET /evidence/{digest}` or `GET /passports/{passportDigest}/evidence` in
+    the name and number were vetted. So before a VCE-T shows the name, it fetches the vets from that VCE-O (`GET /v0.21/evidence/{digest}` or `GET /v0.21/passports/{passportDigest}/evidence` in
     `proposals/vce-o.yaml`) and checks them itself:
     - They cover the company, the calling number and the name of this call. A logo that no vet covers is left out.
     - Each is about this business, in date, and signed with a key that this list gives for the vetter, which was accredited for that job and country when it signed.
@@ -167,7 +172,7 @@ info:
     apart, so that they show how independent companies work together.
 
     **Finding a party and connecting to it.** A party that needs, say, a number VA accredited in Germany asks
-    `GET /parties?subject=number&jurisdiction=DE` and connects to the party in an entry it gets back. The entry does not
+    `GET /v0.21/parties?subject=number&jurisdiction=DE` and connects to the party in an entry it gets back. The entry does not
     name the definition that the party serves. The party's role or job does:
 
     | Role or job | The party serves | Also needs |
@@ -195,7 +200,7 @@ info:
 
     - Use the newest version that both sides know. If they share none, do not call.
     - One version number covers all the definitions together. `versions.yaml` says what a version means and how to ask a service which ones it has.
-    - This holds for the VCE-O and VCE-T proposals too. The `/v1` under `servers` in those two files is only an example.
+    - This holds for the VCE-O and VCE-T proposals too.
     - **An entry without `versions` has whole addresses.** Add only the path of the operation. A company that joined before there were versions is called in this way, exactly as before.
     - `oidcIssuer` never gets a version.
 
@@ -318,7 +323,8 @@ webhooks:
 
         **If it is not accepted**, the account service tries again for five minutes and then stops. By then a party that is running has read the
         list anyway, and one that starts later reads it at start. A newer list takes the place of one still being announced. A party that is slow or down holds up
-        neither the others nor any other webhook.
+        neither the others nor any other webhook. The limits on time and size in `account-and-evidence-store.yaml`, "Webhooks", hold for this message too. The waits between
+        two tries are at most a minute.
       security: []
       requestBody:
         required: true
@@ -353,7 +359,7 @@ components:
       required: [iat, exp, parties]
       properties:
         iat: {type: integer, description: When it was signed}
-        exp: {type: integer, description: When it stops being valid. At most 90 days after `iat`, and no later than the signer's certificate ends}
+        exp: {type: integer, description: 'When it stops being valid. At most 90 days after `iat`, and no later than the signer''s certificate ends'}
         mustUnderstand:
           type: array
           minItems: 1

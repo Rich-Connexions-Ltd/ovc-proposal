@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Number Lookup
-  version: 0.2.0
+  version: 0.2.1
   summary: Which operator serves a phone number.
   description: |
-    Draft 0.1, 26 December 2026, for the MWC 2027 demonstrator. A proposal, not agreed by the OVC consortium.
+    Draft 0.2.1, 29 December 2026, for the MWC 2027 demonstrator. A proposal, not agreed by the OVC consortium. Draft 0.2.1 names each address with its version, and changes no message.
 
     A VCE-O gives the number called and gets the identifier of the serving operator. It then reads that operator's entry in the trust registry, which
     says which VCE-Ts it uses. This service says nothing about VCE-Ts, names or calls.
@@ -14,7 +14,7 @@ info:
     A lookup service turns whatever its own source gives, such as a mobile network code, into that identifier.
 
     **Finding a lookup service.** It has the role `number-lookup` in the trust registry and an accreditation `number-lookup` for each country whose numbers it
-    answers for. The VCE-O finds it in the signed list that it holds. `GET /parties?subject=number-lookup&jurisdiction=GB` shows the same for +44. If there are several, the VCE-O chooses.
+    answers for. The VCE-O finds it in the signed list that it holds. `GET /v0.21/parties?subject=number-lookup&jurisdiction=GB` shows the same for +44. If there are several, the VCE-O chooses.
     If there is none for the number's country, nobody is asked.
 
     **Who may ask.** A caller whose certificate is on the trust registry with the role `vce-o`. Nobody else needs to.

@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: OVC distributed trust – VCE-T API (proposal)
-  version: 0.7.2
+  version: 0.7.5
   summary: Endpoints hosted by a VCE-T and called by VCE-Os. A proposal by Rich Connexions to the OVC consortium.
   description: |
     Endpoints hosted by a Verifiable Communications Enabler – Termination (VCE-T). Every caller is a VCE-O.
-    Draft of 23 Dec 2026. A proposal for discussion; not a scheme standard.
+    Draft of 30 Dec 2026. A proposal for discussion; not a scheme standard.
 
     The VCE-T is the validator for the terminating networks it serves, and carries liability to each of them never to present evidence it has not validated. It validates each call to the depth its network needs and delivers the result in the network's chosen delivery profile: a scheme adapter (for example brand registration and pre-announce for CAMARA Verified Caller, signed rich call data for BCID) or network verification (a validation result the network matches to the in-band PASSporT).
 
@@ -17,7 +17,7 @@ info:
 
     Open points are marked with `x-open` where they arise.
 servers:
-  - url: https://vce-t.example.net/v1
+  - url: https://vce-t.example.net/v0.21
 security:
   - mtls: []
 tags:
@@ -47,7 +47,7 @@ paths:
       summary: Register an AP's brand with a network ahead of the first call
       description: |
         Optional, for an AP that cannot accept a plain first call. By default registration is lazy: the first call request for the AP triggers it (see /call-requests). 
-        The request carries the AP's call-signing certificate, which holds the permitted names and numbers. The VCE-T checks the chain, the dates, that the issuer is a Wallet Provider listed in the Trust Registry, and that the VCE-O named in the certificate is the one calling, then registers with its network. It fetches the evidence by digest where its network asks for more, where the certificate lists digests in place of names, or where the status is on_notice and its network treats such vets differently.
+        The request carries the AP's call-signing certificate, which holds the permitted names and numbers. The VCE-T checks the chain, the dates, that the issuer is a Call-Signing CA listed in the Trust Registry, and that the VCE-O named in the certificate is the one calling, then registers with its network. It fetches the evidence by digest where its network asks for more, where the certificate lists digests in place of names, or where the status is on_notice and its network treats such vets differently.
         One registration covers one certificate. An AP with several certificates has one registration for each.
         Usually asynchronous: the VCE-T answers 202 and later posts the result to the VCE-O.
         On sticky-routing networks the VCE-O sends this to one VCE-T per AP only.
@@ -107,7 +107,7 @@ paths:
       summary: Push a new digest (where push is the agreed method)
       description: |
         Covers updates, revocation and JPA notices alike. The status says what kind of change it is. On revoked or expired the VCE-T withdraws the network registration. Otherwise it updates the registration from the certificate, when one is sent, and fetches the new material where it needs more than the certificate and status give it. A certificate sent here replaces the one it held.
-        Whether changes are pushed here or pulled by the VCE-T (GET /evidence/{digest} at the VCE-O, at an agreed interval) is agreed between VCE-O and VCE-T. Either way a revocation must take effect within the scheme's maximum time.
+        Whether changes are pushed here or pulled by the VCE-T (GET /v0.21/evidence/{digest} at the VCE-O, at an agreed interval) is agreed between VCE-O and VCE-T. Either way a revocation must take effect within the scheme's maximum time.
         Where the network activates display on registration alone, the VCE-T confirms that it holds the new digest, and the VCE-O treats revocation as complete only then.
       operationId: pushDigest
       requestBody:
@@ -136,7 +136,7 @@ paths:
       summary: Announcement of a call
       description: |
         The VCE-O announces the call before returning the PASSporT to the OSP. The announcement carries the OVC PASSporT (the same artefact the OSP carries in band), a currency statement signed by the VCE-O over the current evidence digest and the PASSporT digest, and the evidence digest.
-        The VCE-T always checks, from cached material, the PASSporT signature against the AP's call-signing certificate, the certificate chain, the numbers and rcd values the certificate permits, that the VCE-O named in the certificate is the one announcing, the delegation (including any call reason) and the currency statement, and that the PASSporT has not been used before. The certificate's claim constraints are a non-critical extension (RFC 9118), so the VCE-T must apply them itself: a PASSporT that breaks them is rejected and nothing in it is used. Where the RCD claims are all its network needs, the first call can populate the network and proceed. Where the network needs more, the VCE-T asks the VCE-O for the evidence behind this PASSporT (VCE-O API, GET /passports/{passportDigest}/evidence).
+        The VCE-T always checks, from cached material, the PASSporT signature against the AP's call-signing certificate, the certificate chain, the numbers and rcd values the certificate permits, that the VCE-O named in the certificate is the one announcing, the delegation (including any call reason) and the currency statement, and that the PASSporT has not been used before. The certificate's claim constraints are a non-critical extension (RFC 9118), so the VCE-T must apply them itself: a PASSporT that breaks them is rejected and nothing in it is used. Where the RCD claims are all its network needs, the first call can populate the network and proceed. Where the network needs more, the VCE-T asks the VCE-O for the evidence behind this PASSporT (VCE-O API, GET /v0.21/passports/{passportDigest}/evidence).
         The cache trusts its contents until invalidated and refreshes on use: if the digest differs from the cached copy, the VCE-T still checks against that copy and queues a refresh; queued refreshes are processed in batches every few seconds. Cached material is invalidated on a cycle of days, and at once by a pushed revocation, suspension or new digest, or a withdrawal in the delegation log. Only a miss (no copy held) needs a fetch first; if it cannot complete in time, the VCE-T presents nothing and the call goes plain.
         Where its network requires registration and the AP is not yet registered there, the first announcement triggers registration (lazy registration). If the network's approval is outstanding, the VCE-T reports plain_approval_pending, calls go ahead plain while the network decides whether to admit the AP, and the VCE-O tells the AP why.
         The VCE-T then delivers the validated result in its network's delivery profile. Where its capability entry says it returns header material, it answers 200 with that material and the VCE-O waits for it; otherwise it answers 202 at once and reports the outcome later per PASSporT. Where its network requires a signature from a party it trusts, the VCE-T may re-sign the RCD claims under its own credentials, on the strength of the OVC evidence, and carries the liability for what it signs.
@@ -182,7 +182,7 @@ components:
     CertificateChain:
       type: array
       minItems: 1
-      description: The AP's call-signing certificate first, then any intermediates. Each is base64 DER, as in x5c (RFC 7515). The scheme root is left out.
+      description: The AP's call-signing certificate first, then any intermediates. Each is base64 DER, as in x5c (RFC 7515). The Root CA's certificate is left out.
       items: { type: string }
     CallId:
       type: string

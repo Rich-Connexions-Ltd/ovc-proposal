@@ -139,7 +139,7 @@ components:
         number: {type: string}
         status: {type: string, enum: [open, vetted, refused, withdrawn]}
         expectedAt: {type: string, format: date-time, description: When the VA expects a result. It promises nothing}
-        digest: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$', description: The stored Vet, once vetted}
+        digest: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$', description: 'The stored Vet, once vetted'}
         reason: {type: string, enum: [right-not-shown, number-ported, not-accepted-by-store, other]}
         detail: {type: string}
       allOf:

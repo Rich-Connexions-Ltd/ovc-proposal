@@ -1,10 +1,13 @@
 openapi: 3.1.0
 info:
   title: OVC AP Account and Evidence Store API
-  version: 0.22.0
+  version: 0.22.3
   summary: The way in to the evidence store. Puts each business in control of its own account, and stores its Vets.
   description: |
-    Draft 0.22.0, 28 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.22.3, 30 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.22.3 takes out the note on the earlier name of the Call-Signing CA, which the VCE-O proposal no longer uses. No message changes.
+    Draft 0.22.2 names each address with its version. No message changes.
+    Draft 0.22.1 states the limits on the answer to a webhook, which the account service has had since that day. No message changes.
     Draft 0.22 adds a link to each proposal of an Onboarding Agent (`accountLink`), so that the sign-in page asks only for the passkeys of the business that the proposal is for.
     Draft 0.21 puts the version in the address, and takes it out of the three addresses of the first sign-in, which a browser opens. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`).
     Draft 0.20.5 calls the party that issues call-signing certificates the Call-Signing CA (CA for short). Only words change.
@@ -31,7 +34,7 @@ info:
     names and numbers that are both vetted and authorised, and it travels to the VCE-T.
 
     **Demonstrator departure: who issues the certificate**
-    The VCE-O API proposal has an independent party, listed in the Trust Registry, issue the certificate. It calls that party a Wallet Provider,
+    The VCE-O API proposal has an independent Call-Signing CA, listed in the Trust Registry, issue the certificate,
     and bars it from naming itself or an affiliate as the VCE-O. Otherwise a VCE-O could permit names that nobody
     vetted. This API allows it, on condition that the VCE-T fetches the vets and checks them itself (`trust-registry.yaml`,
     "A VCE-O that issues its own certificates"). In the demonstrator Rich Connexions runs both the CA and the VCE-O, and lists them
@@ -58,8 +61,8 @@ info:
     | VCE-O named on an active OSP approval | mutual TLS | read the AP's current state; obtain its call-signing certificate from the CA; read its Vets from the store |
     | CA | mutual TLS; listed as a Call-Signing CA in the trust registry | read the AP's current state |
 
-    A VCE-T has no access here. It asks the VCE-O that announced the call (VCE-O API, `GET /evidence/{digest}` and
-    `GET /passports/{passportDigest}/evidence`).
+    A VCE-T has no access here. It asks the VCE-O that announced the call (VCE-O API, `GET /v0.21/evidence/{digest}` and
+    `GET /v0.21/passports/{passportDigest}/evidence`).
 
     **Who a controlling party is**
     A person for whom the identity VA holds independently verifiable evidence of the right to control the business. In the
@@ -212,6 +215,13 @@ info:
       both sides know and `name` the name below, for example `/v0.21/stateChanged`. If the entry has no `versions`, it goes to `POST {webhooks}/{name}`. The receiver matches the account service's certificate.
     - The message is saved in the same transaction as the change that caused it, then retried until it is accepted,
       at least every five minutes. A newer `stateChanged` for the same AP replaces an older one still waiting.
+    - **Answer within ten seconds.** The time runs from the start of the connection, with the TLS handshake, to the last byte of the answer. So
+      save the message, answer with a 2xx status and do the work afterwards.
+    - **The answer is at most 64 KB, headers included, and is not compressed.** The account service follows no redirect. An answer that is
+      larger, compressed or a redirect counts as a refusal.
+    - **A message that is not accepted comes again**, first after two seconds and then after waits that double, up to about four minutes. If a
+      receiver gives no answer in time, its later messages wait behind that one. If it refuses a message, the others go on. Neither holds up
+      another party.
     - `trustRegistryChanged` is the exception: it is not saved, and it is dropped after five minutes (`trust-registry.yaml`).
     - Messages can arrive twice or out of order. A receiver ignores a `State` whose `sequence` is
       not higher than the one it holds for that AP, and an `authorisationChanged` whose `sequence` is not higher than
@@ -1583,7 +1593,7 @@ components:
       required: [apId, sequence, stateDigest, mayBrand, vets, authorisations]
       properties:
         apId: {$ref: '#/components/schemas/ApId'}
-        sequence: {type: integer, minimum: 1, description: Rises with every change to this AP, also across a closed account and the next one. Shows which of two states is newer}
+        sequence: {type: integer, minimum: 1, description: 'Rises with every change to this AP, also across a closed account and the next one. Shows which of two states is newer'}
         stateDigest: {type: string, description: Changes whenever anything here changes}
         mayBrand: {type: boolean, description: False unless the account is active and the identity Vet is current or on notice}
         vets:

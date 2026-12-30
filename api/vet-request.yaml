@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Vet Request – profile of GSMA NG.131
-  version: 0.11.0
+  version: 0.11.1
   summary: An Onboarding Agent submits a business to a Vetting Agent (VA) using NG.131, with seven additions.
   description: |
-    Draft 0.11.0, 27 December 2026, for the MWC 2027 demonstrator. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the VA and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
+    Draft 0.11.1, 29 December 2026, for the MWC 2027 demonstrator. Draft 0.11.1 says which limits on the answer to a webhook suffice, and changes no message. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the VA and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
     numbers. Draft 0.4 replaced the director with a controlling party, whom the
     VA contacts and checks itself before the business has an account.
     Hosted by the VA. Called by the Onboarding Agent, which is the NG.131 Partner.
@@ -45,6 +45,7 @@ info:
     - **Delivery.** A message is saved with the change that caused it and sent again, at least every five minutes, until the receiver answers with a
       2xx status or is no longer on the list. A message can so be lost for good, and either side can still read the state at any time.
       So an agent also reads the state of its open submissions now and then, however well the messages work.
+      Each sender sets its own limits on time and size. A receiver that keeps to those in `account-and-evidence-store.yaml`, "Webhooks", meets those of every sender that Rich Connexions runs.
 
     **Rules**
     1. `BrandId` is the VA's own reference. The identity is `OVC.ApId`, derived from the company number.

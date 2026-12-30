@@ -2,7 +2,7 @@
   "versions": [
     {
       "version": "v0.21",
-      "status": "development",
+      "status": "sandbox",
       "definitions": "https://docs.rcnx.example"
     }
   ]

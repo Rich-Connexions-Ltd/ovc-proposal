@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Demonstrator Trust Registry
-  version: 0.17.1
+  version: 0.17.2
   summary: The signed list of who takes part, what each may do and which keys are theirs.
   description: |
-    Draft 0.17.1, 27 December 2026, for the MWC 2027 demonstrator. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
+    Draft 0.17.2, 30 December 2026, for the MWC 2027 demonstrator. Draft 0.17.2 says that the role value `wallet-provider` comes from an earlier name of the Call-Signing CA, and changes no rule. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
     the form of the signed list, so a reader of draft 0.14 refuses a list of draft 0.15, and the other way round. Draft 0.14 lets a company join with a form as well as a file, and adds the role `joining-service` for the service with that form. A reader that checks roles against an earlier draft refuses a list with that role. Draft 0.13 puts the CA and the key that signs this list under one root. The list carries its
     signer's certificate, and what it says about the parties does not change form. Draft 0.12 tells each party when there is a new list (`trustRegistryChanged`) and answers 304 to a reader
     that already holds the current one. The form of the signed list does not change. Draft 0.11 has a VCE-O accredited for the country of the company, not of the
@@ -111,7 +111,7 @@ info:
     - An OSP, Onboarding Agent or VCE-O stops at once, because it acts on every call or request.
 
     **How a call-signing certificate's issuer is checked.** The Call-Signing CA checks the vets of a business and issues the certificate that its calls are signed with. Its role in this list has the
-    value `wallet-provider`, because the VCE-O and VCE-T proposals call it a Wallet Provider. The certificate that signed a call-signing certificate must be listed in
+    value `wallet-provider`, from an earlier name of this party. The certificate that signed a call-signing certificate must be listed in
     `issuingCertificates` of an entry with the role `wallet-provider`. A root that the VCE-T holds must have signed the issuer's certificate directly and not have revoked it, and that certificate and the
     call-signing certificate must both have the identifier for signing calls. The dates and limits are checked as well, as the VCE-T API proposal says.
     The root says that a CA may exist, and this list says that it takes part here. A CA needs both.
@@ -304,7 +304,7 @@ components:
       required: [iat, exp, parties]
       properties:
         iat: {type: integer, description: When it was signed}
-        exp: {type: integer, description: When it stops being valid. At most 90 days after `iat`, and no later than the signer's certificate ends}
+        exp: {type: integer, description: 'When it stops being valid. At most 90 days after `iat`, and no later than the signer''s certificate ends'}
         parties:
           type: array
           description: No identifier appears twice, and no certificate or key appears in two entries. A list that breaks this is refused whole. An entry that does not fit `Party` is skipped, and the list is not refused for it

@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: OVC distributed trust – VCE-O API (proposal)
-  version: 0.7.3
+  version: 0.7.6
   summary: Endpoints hosted by a VCE-O. A proposal by Rich Connexions to the OVC consortium.
   description: |
     Endpoints hosted by a Verifiable Communications Enabler – Origination (VCE-O).
-    Draft of 23 Dec 2026. A proposal for discussion; not a scheme standard.
+    Draft of 30 Dec 2026. A proposal for discussion; not a scheme standard.
 
     Callers and the authority each brings:
     - Identity Vetter / RTU Vetter – accreditation in the Trust Registry for the jurisdiction vetted, plus the AP's mandate (tag Vetting).
@@ -18,8 +18,8 @@ info:
     Principles carried by this API:
     - The VCE-O holds the authoritative record of the vetted information; the material itself may sit in a separate evidence store, and evidence endpoints may be served by the store.
     - The digest of an AP's vetted material changes on every update, revocation, delegation change and JPA notice, and the VCE-O refuses to sign under an old digest. A changed digest reaches VCE-Ts pushed by the VCE-O or pulled by the VCE-T as the two agree; a revocation must take effect within the scheme's maximum time either way.
-    - The home VCE-O holds the AP's call-signing key as key manager, under a short-lived certificate issued by the AP's Wallet Provider that names the AP and this VCE-O and is limited to the delegated numbers and to names that are both vetted and delegated. It signs every call's OVC PASSporT. OSPs sign nothing.
-    - The Wallet Provider is listed in the Trust Registry and never issues a certificate naming itself, or an affiliate, as the VCE-O. Each VCE-O the AP authorises, home or backup, has its own key and its own certificate.
+    - The home VCE-O holds the AP's call-signing key as key manager, under a short-lived certificate issued by the AP's Call-Signing CA that names the AP and this VCE-O and is limited to the delegated numbers and to names that are both vetted and delegated. It signs every call's OVC PASSporT. OSPs sign nothing.
+    - The Call-Signing CA is listed in the Trust Registry and never issues a certificate naming itself, or an affiliate, as the VCE-O. Each VCE-O the AP authorises, home or backup, has its own key and its own certificate.
     - The OVC PASSporT is a standard RCD PASSporT (RFC 8225, RFC 9795) with no OVC claim. It travels in band in the STIR Identity header and out of band to the VCE-T; its digest identifies the call.
     - Every announcement carries a currency statement signed by the VCE-O over the current evidence digest and the PASSporT digest.
     - The VCE-O announces to the VCE-T before returning the PASSporT to the OSP, and waits for the VCE-T only where its capability entry says it returns header material or a route.
@@ -29,7 +29,7 @@ info:
 
     Open points are marked with `x-open` where they arise.
 servers:
-  - url: https://vce-o.example.net/v1
+  - url: https://vce-o.example.net/v0.21
 tags:
   - name: Vetting
     description: Used by accredited vetters to create, update and revoke vetted material.
@@ -224,7 +224,7 @@ paths:
       summary: Request a signed OVC PASSporT for a branded call
       description: |
         The VCE-O checks that the delegation covers this OSP, number, brand and reason, that the certificate permits the number and the name, and that nothing is revoked, then signs the call's OVC PASSporT under the AP's call-signing certificate, with a currency statement over the current evidence digest and the PASSporT digest.
-        It resolves the called number to its network, reads from the Trust Registry the VCE-Ts the network lists and its delivery profile, chooses one (the AP's sticky binding decides where the network requires one), and announces the PASSporT to it (VCE-T API, POST /call-requests) before replying.
+        It resolves the called number to its network, reads from the Trust Registry the VCE-Ts the network lists and its delivery profile, chooses one (the AP's sticky binding decides where the network requires one), and announces the PASSporT to it (VCE-T API, POST /v0.21/call-requests) before replying.
         A network need not list its VCE-Ts. Where it lists none, a VCE-O can still announce calls to the network's VCE-T if the same party operates both, or if the two have their own arrangement; for any other VCE-O the outcome is plain_no_evidence.
         It then returns the PASSporT at once, unless the VCE-T's capability entry says it returns header material or a route directive; then it waits for the VCE-T within post-dial delay and adds them to the response.
         The OSP places the call with the PASSporT unchanged in the STIR Identity header, inserts any other header material unchanged and follows any route directive. A route with strength required means the call is branded only if it passes through that gateway. When the outcome is plain, the call still goes ahead.
@@ -331,7 +331,7 @@ paths:
     put:
       tags: [Replication]
       summary: Receive a replicated AP record (on a backup VCE-O)
-      description: Called by the AP's home on authorisation and on every new digest. Carries evidence, digest, delegations and sticky bindings. Backups route to the bound VCE-T and never create bindings themselves. A backup signs under its own certificate for the AP, issued by the AP's Wallet Provider and naming the backup; the home's call-signing key is never replicated.
+      description: Called by the AP's home on authorisation and on every new digest. Carries evidence, digest, delegations and sticky bindings. Backups route to the bound VCE-T and never create bindings themselves. A backup signs under its own certificate for the AP, issued by the AP's Call-Signing CA and naming the backup; the home's call-signing key is never replicated.
       operationId: putReplica
       x-open: A backup's first call to a network with no binding goes plain; whether backups may ask the home to bind. Whether backups also watch the Trust Registry for JPA notices themselves.
       requestBody:
@@ -647,14 +647,14 @@ components:
       description: |
         Compact STIR PASSporT (JWS, ES256) signed by the home VCE-O under the AP's call-signing certificate. A standard RCD PASSporT (RFC 8225 with the RFC 9795 rcd and crn claims): orig, dest and iat binding calling number, called number and time, and the Rich Call Data for display. No OVC claim and no URL. Logos and call reasons go by reference with integrity values, not inline.
         Carried in band in the STIR Identity header (RFC 8224) by the OSP and out of band to the VCE-T; the same artefact on both paths, and its digest is the call ID.
-        The certificate (x5u) names the AP, names this VCE-O as key manager, is limited to the delegated numbers (TNAuthList, RFC 8226) and to Rich Call Data that is both vetted and delegated, and chains to the scheme root. A verifier holding only the PASSporT learns which VCE-O signed it and that the caller holds a credential for the calling number. A verifier that also applies the certificate's claim constraints learns that the name shown was vetted.
+        The certificate (x5u) names the AP, names this VCE-O as key manager, is limited to the delegated numbers (TNAuthList, RFC 8226) and to Rich Call Data that is both vetted and delegated, and chains to the scheme's Root CA. A verifier holding only the PASSporT learns which VCE-O signed it and that the caller holds a credential for the calling number. A verifier that also applies the certificate's claim constraints learns that the name shown was vetted.
         Naming the VCE-O: a dedicated non-critical certificate extension carries the VCE-O's Trust Registry identifier. The subject fields identify the AP only.
         Limiting names: the issuer fills the Enhanced JWT Claim Constraints extension (RFC 9118) from current vets and delegations, never from the certificate request. rcd is in mustInclude, with each permitted rcd object in permittedValues. Where rcd points to a logo, rcdi is in mustInclude too, with its permitted values listed (RFC 9795). A PASSporT whose rcd or rcdi matches no permitted value is invalid. RFC 9118 makes the extension non-critical, so verifiers that do not recognise it ignore it; a VCE-T must apply it. The certificate must not also carry the older JWT Claim Constraints extension of RFC 8226 (RFC 9118 section 6).
         Writing the value: each permitted object is written in the deterministic form of RFC 8225 section 9. This proposal adds two rules that RFC 8225 does not have: names are in Unicode NFC, and non-ASCII characters are written as UTF-8, not escaped. The PASSporT uses the same form and the two are compared byte for byte.
         Any listed name may be used with any listed number. Where a business ties a name to particular numbers, it has one certificate per name, holding that name's numbers.
         A business that wants a name kept out of a readable certificate can have rcdi digests listed in place of the rcd text. A VCE-T then needs the evidence to register the name, and a short name can be guessed from its digest.
         Call reasons (crn) are not constrained here; the VCE-T checks them against the delegation.
-      x-open: Who assigns the object identifier of the extension naming the VCE-O; certificate lifetime; how verifiers outside the ecosystem treat the scheme root.
+      x-open: Who assigns the object identifier of the extension naming the VCE-O; certificate lifetime; how verifiers outside the ecosystem treat the Root CA.
 
     CurrencyStatement:
       type: string
