@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Vet Request – profile of GSMA NG.131
-  version: 0.11.2
+  version: 0.12.0
   summary: An Onboarding Agent submits a business to a vetter, using NG.131 with seven additions.
   description: |
-    Draft 0.11.2, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.11.2 says vetter throughout and changes no message. Draft 0.11.1 says which limits on the answer to a webhook suffice, and changes no message. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the vetter and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
+    Draft 0.12, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.12 lets the vetter say why an element failed or waits for the agent (`Reasons`), which an agent may ignore. Draft 0.11.2 says vetter throughout and changes no message. Draft 0.11.1 says which limits on the answer to a webhook suffice, and changes no message. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the vetter and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
     numbers. Draft 0.4 replaced the director with a controlling party, whom the
     vetter contacts and checks itself before the business has an account.
     Hosted by the vetter, in the place of NG.131's Verification Authority (VA). Called by the Onboarding Agent, which is the NG.131 Partner.
@@ -115,7 +115,7 @@ paths:
         An agent that got no answer cannot tell whether the submission arrived. With `OVC.SubmissionId` it can send the same submission again:
         a vetter that supports it answers with the `BrandId` it gave the first time, and starts nothing, sends nobody a link and tells nobody. The
         same identifier with other content gets 409. The identifier counts for the calling agent alone, and for as long as the vetter keeps the
-        submission, whatever its status. To submit the business again after a withdrawal, the agent makes a new one.
+        submission, whatever its status. To submit the business again after its submission has ended (`BrandStatus`), the agent makes a new one.
 
         Support is optional for the vetter. One that has it shows `SubmissionId` in `getBrand`. One that does not makes a second entry for the AP, as
         NG.131 has it.
@@ -177,7 +177,10 @@ paths:
         change once the AP is verified; a different company is a different AP.
 
         `OVC.ControllingParty` is sent whole, and only until that person has passed the check. The vetter then drops the link it sent, with any
-        check begun from it, and sends a new one to the new address.
+        check begun from it, and sends a new one to the new address. If the person did not pass the check (`Reasons`), the agent sends the controlling party again in this
+        way, the same person or another, and `Identity` goes back to `pending`.
+
+        A submission that has ended takes no change and gets 400.
       requestBody:
         required: true
         content:
@@ -280,7 +283,7 @@ webhooks:
           application/json:
             schema: {$ref: '#/components/schemas/BrandUpdate'}
       responses:
-        '204': {description: 'Received, or ignored because its `Sequence` is not higher than the last, or because the submission was withdrawn'}
+        '204': {description: 'Received, or ignored because its `Sequence` is not higher than the last, or because the submission has ended'}
         '400': {description: Not as defined}
         '404': {description: 'The caller has no such submission here, or it has no such information request addressed to the agent'}
 components:
@@ -357,7 +360,7 @@ components:
           required: [ControllingParty]
           properties:
             SubmissionId: {type: string, format: uuid, description: 'Made up by the agent, new for each submission and the same when it repeats one'}
-            LegalName: {type: string, description: As on the Companies House register. The vetter takes the register's version if they differ}
+            LegalName: {type: string, description: "As on the Companies House register. The vetter takes the register's version if they differ, and getBrand can then return that one"}
             ControllingParty: {$ref: '#/components/schemas/ControllingParty'}
             ProposedOsp:
               type: string
@@ -409,7 +412,10 @@ components:
         - type: object
           properties:
             VerificationInfo: {type: object, description: As NG.131}
-            BrandStatus: {type: string, enum: [pending, active, suspended, inactive]}
+            BrandStatus:
+              type: string
+              enum: [pending, active, suspended, inactive]
+              description: '`inactive`: the submission has ended, because the agent withdrew it or because the company is not on the register. Nothing more is filed for it, and `Account` stays as it was'
             OVC:
               type: object
               properties:
@@ -428,6 +434,35 @@ components:
                     Numbers:
                       type: object
                       additionalProperties: {$ref: '#/components/schemas/Status'}
+                Reasons:
+                  type: object
+                  description: 'Why an element is `failed` or `information-required`, under the same names as in `Status`. Only for those, and optional for the vetter'
+                  properties:
+                    Identity: {$ref: '#/components/schemas/ElementReason'}
+                    Name: {$ref: '#/components/schemas/ElementReason'}
+                    Logo: {$ref: '#/components/schemas/ElementReason'}
+                    Numbers:
+                      type: object
+                      additionalProperties: {$ref: '#/components/schemas/ElementReason'}
+    ElementReason:
+      type: object
+      required: [Reason]
+      properties:
+        Reason:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            More may be added. Take one that you do not know as `other`.
+
+            - `company-not-found`: the register does not have the company number. Every element is `failed`, and the submission has ended.
+            - `controlling-party-not-verified`: the person did not pass the vetter's check. `Identity` is `information-required`, and the link that the person had no longer works. The
+              agent sends the controlling party again with `updateBrand`. The vetter does not say which part of the check failed.
+            - `right-not-shown`: nothing shows that the business may use this name, logo or number.
+            - `logo-not-usable`: the image is not a square PNG of 50 KB or less.
+            - `not-accepted-by-store`: the account service refused the vetter's result.
+            - `other`: `Detail` may say more.
+        Detail: {type: string, maxLength: 500, description: 'For a person to read. It says nothing about the controlling party'}
     InformationRequest:
       type: object
       required: [RequestId, AddressedTo, Status]

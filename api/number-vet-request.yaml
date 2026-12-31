@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Number Vet Request API
-  version: 0.7.1
+  version: 0.8.0
   summary: An Onboarding Agent asks a number vetter to vet a business's right to use a number.
   description: |
-    Draft 0.7.1, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.7.1 says vetter throughout and changes no message. Draft 0.6 lets the agent repeat a request safely. Draft 0.5 has the vetter gather its own evidence, so the request carries no statement by the OSP. Draft 0.4 has the vetter and the agent tell each other how a request is going. Draft 0.3 accepts German and Dutch numbers, as draft 0.2 did Irish ones. No number vetter has reviewed it.
+    Draft 0.8, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.8 says when a Vet was revoked (`revokedAt`), which an agent may ignore. Draft 0.7.1 says vetter throughout and changes no message. Draft 0.6 lets the agent repeat a request safely. Draft 0.5 has the vetter gather its own evidence, so the request carries no statement by the OSP. Draft 0.4 has the vetter and the agent tell each other how a request is going. Draft 0.3 accepts German and Dutch numbers, as draft 0.2 did Irish ones. No number vetter has reviewed it.
     Hosted by the number vetter, at `endpoints.api` in its trust registry entry. Called by the Onboarding Agent.
 
     The request names the business and the number, and carries **the agent's write grant**, which lets this vetter, and nobody else, file the
@@ -19,7 +19,7 @@ info:
       the number to this business: a record that shows only which provider holds the number is not enough. A provider that is
       asked needs no part in these APIs and no entry in the trust registry.
     - It then files the Vet through `submitNumberVet`, with the grant. The Vet says what kinds of evidence it relied on, and the vetter keeps the evidence.
-    - It revokes the Vet when it learns that the number has moved or ceased. A Vet lasts 90 days at most, and a new
+    - It revokes the Vet when it learns that the number has moved or ceased, and tells the agent, which then reads `revokedAt`. A Vet lasts 90 days at most, and a new
       one needs a new request with a new grant.
     - If the store refuses, for example because the business's identity has not been vetted yet, the vetter reports the
       request as `refused` with `not-accepted-by-store`. The agent can ask again, with a new grant.
@@ -140,6 +140,7 @@ components:
         status: {type: string, enum: [open, vetted, refused, withdrawn]}
         expectedAt: {type: string, format: date-time, description: When the vetter expects a result. It promises nothing}
         digest: {type: string, pattern: '^sha256-[A-Za-z0-9_-]{43}$', description: 'The stored Vet, once vetted'}
+        revokedAt: {type: string, format: date-time, description: 'When the vetter revoked that Vet. `status` stays `vetted`, and the Vet no longer counts'}
         reason: {type: string, enum: [right-not-shown, number-ported, not-accepted-by-store, other]}
         detail: {type: string}
       allOf:
@@ -147,3 +148,5 @@ components:
           then: {required: [digest]}
         - if: {properties: {status: {const: refused}}}
           then: {required: [reason]}
+        - if: {required: [revokedAt]}
+          then: {properties: {status: {const: vetted}}}

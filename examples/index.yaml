@@ -1,5 +1,7 @@
 # Which definition each example must match. The number is the interface. Long signed values are cut short with an ellipsis.
 - {file: 01-submit-business.json, api: vet-request.yaml, schema: BrandSubmission}
+- {file: 01-company-not-found.json, api: vet-request.yaml, schema: Brand}
+- {file: 01-person-not-verified.json, api: vet-request.yaml, schema: Brand}
 - {file: 01-set-notification.json, api: vet-request.yaml, schema: Notification}
 - {file: 01-brand-changed.json, api: vet-request.yaml, schema: BrandChanged}
 - {file: 01-brand-update.json, api: vet-request.yaml, schema: BrandUpdate}
@@ -32,6 +34,7 @@
 - {file: 05-write-grant-dutch-payload.json, api: account-and-evidence-store.yaml, schema: WriteGrant}
 - {file: 05-number-vet-request.json, api: number-vet-request.yaml, schema: NumberVetRequest}
 - {file: 05-number-vet-request-reply.json, api: number-vet-request.yaml, schema: NumberVetStatus}
+- {file: 05-number-vet-revoked.json, api: number-vet-request.yaml, schema: NumberVetStatus}
 - {file: 05-number-vet-changed.json, api: number-vet-request.yaml, schema: NumberVetChanged}
 - {file: 05-number-vet-update.json, api: number-vet-request.yaml, schema: NumberVetUpdate}
 - {file: 06-certificate-reply.json, api: account-and-evidence-store.yaml, schema: CallSigningCertificate}

@@ -1,0 +1,37 @@
+{
+  "BrandInfo": {
+    "BrandName": "Example Trading",
+    "Website": "https://example.com",
+    "CountryOfIncorp": "GB",
+    "RegNumber": "01234567",
+    "RegNumberType": "CompaniesHouse"
+  },
+  "BrandAddress": {
+    "StreetAddress1": "1 Example Street",
+    "City": "London",
+    "PostalCode": "EC1A 1AA",
+    "Country": "GB"
+  },
+  "MainBusinessTN": "+442079460101",
+  "OVC": {
+    "SubmissionId": "c0a4d3f2-7b1e-4d59-8e36-9f2b6a7c1d04",
+    "ControllingParty": {
+      "FirstName": "Alex",
+      "LastName": "Example",
+      "EmailAddress": "alex@example.com"
+    },
+    "ProposedOsp": "https://platform.example",
+    "ApId": "EUID:GBCH.01234567",
+    "Account": "awaiting-check",
+    "Status": {
+      "Identity": "information-required",
+      "Name": "pending"
+    },
+    "Reasons": {
+      "Identity": {
+        "Reason": "controlling-party-not-verified"
+      }
+    }
+  },
+  "BrandStatus": "pending"
+}
