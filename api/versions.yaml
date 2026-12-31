@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Demonstrator Versions
-  version: 0.1.1
+  version: 0.1.2
   summary: What a version number means, and how to ask a service which versions it has.
   description: |
-    Draft 0.1.1, 29 December 2026, for the MWC 2027 demonstrator. Draft 0.1.1 gives version 0.21 the status `sandbox`, which was `development`. What the version promises stays the same.
+    Draft 0.1.2, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.1.2 says vetter throughout and changes no message. Draft 0.1.1 gives version 0.21 the status `sandbox`, which was `development`. What the version promises stays the same.
 
     **One number covers all our definitions together,** so a company has one question to answer: which version does it use? It is in the address, after the root and before the
     operation, such as `https://vceo.example/v0.21/calls`. The version is `v0.21` now. Each definition also has a number of its own at its head, which counts its drafts and is in no address.
@@ -14,7 +14,7 @@ info:
     | Every operation in the definitions beside this file and in `proposals/`, and every webhook | `/versions` itself |
     | | `/activate`, `/activate/return` and `/activate/passkey`, the first sign-in, which a browser opens |
     | | `/certificates` and `/logos` at a VCE-O: what `x5u`, `icn` and `logoUrl` point at |
-    | | CAMARA's APIs, whose addresses are CAMARA's, and a VA's `oidcIssuer` |
+    | | CAMARA's APIs, whose addresses are CAMARA's, and a vetter's `oidcIssuer` |
 
     A certificate and a signed call hold the address of a logo, and a signed call that of its certificate. A signature covers each address, so none can be changed later, and one certificate has to do
     for receivers of every version.
@@ -35,7 +35,7 @@ paths:
       operationId: getVersions
       summary: Read which versions this service has
       description: |
-        Every service that Rich Connexions runs for the demonstrator answers this, and so do its stand-ins for a VA, a VCE-T and a lookup service. Another company needs it only once it serves
+        Every service that Rich Connexions runs for the demonstrator answers this, and so do its stand-ins for a vetter, a VCE-T and a lookup service. Another company needs it only once it serves
         two versions. The caller need not be on the trust registry. A service that only parties connect to can still ask for a certificate, and then takes any.
       security: []
       responses:

@@ -5,7 +5,7 @@ VCE-T answers to its network for the names that it lets through, so for any call
 
 If the VCE-O issued the certificate itself, you need this for every call. `check_announcement` then asks you for the vets.
 
-A vet is a signed message from a Vetting Agent (VA) that says: I checked this about this company. A name needs three:
+A vet is a signed message from a vetter that says: I checked this about this company. A name needs three:
 
 - identity: the company exists, and the person who acts for it may do so;
 - number: the company has the right to use the calling number;
@@ -55,7 +55,7 @@ def read_vet(message, vetter, ap_id, registry, now, definition):
     about, value = ("identity", None) if subject == "identity" else (subject["type"], subject["value"])
     # A number is vetted by somebody accredited where the number belongs, and all else where the company is registered.
     country = countries.of_number(value) if about == "number" else countries.of_company(ap_id)
-    # What counts is the day on which the vet was signed. A vet outlasts the accreditation of its vetter. Otherwise one VA
+    # What counts is the day on which the vet was signed. A vet outlasts the accreditation of its vetter. Otherwise one vetter
     # that stopped work would take the names from every company that it had ever checked.
     if said["jurisdiction"] != country or not registry.is_accredited(vetter, about, country, signed.date()):
         raise Refused("the vetter was not accredited to check this")

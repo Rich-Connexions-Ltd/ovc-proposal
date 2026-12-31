@@ -6,7 +6,7 @@
 
 This is a small Python library that checks what the parties to a verified call send each other. It was written to be read. If you are building your own checks, in any language, read it as a worked example and test yours against the same cases.
 
-The reader it has in mind is a developer at a VCE-T, the company that decides whether a name reaches the called phone. That company has to make every check. A phone company needs only the trust registry.
+The reader it has in mind is a developer at a VCE-T, the company that decides whether a name reaches the called phone. That company has to make every check. The OSP, the phone company of the business that calls, needs only the trust registry.
 
 ## Read it in this order
 

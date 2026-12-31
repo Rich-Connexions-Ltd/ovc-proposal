@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Signed Approval
-  version: 0.1.0
+  version: 0.1.1
   summary: Shows a VCE-T that a business approved the OSP that a call came from.
   description: |
-    Draft 0.1, 24 December 2026, for the MWC 2027 demonstrator. The VCE-O and VCE-T API proposals have the AP sign each delegation with
+    Draft 0.1.1, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.1.1 says vetter throughout and changes no message. The VCE-O and VCE-T API proposals have the AP sign each delegation with
     its identity key, as a compact JWS. In the demonstrator the business has a passkey, and a passkey cannot make a JWS. This file says
     what it signs instead, and how the signature reaches the VCE-T.
 
@@ -37,7 +37,7 @@ info:
     - That the approval still stands. If the business ends it, a dishonest VCE-O could go on using it until the certificate
       ends, 24 hours at most.
     - That the OSP asked for this call. The VCE-O says so and signs it. A false statement names an OSP whose own records can contradict it later.
-    - That the key is the business's, except on the word of the account service. In a live service the identity VA should confirm it.
+    - That the key is the business's, except on the word of the account service. In a live service the identity vetter should confirm it.
 
     **What it reveals.** A passkey's public key belongs to one person. It names nobody, and is used at this one site. Nothing
     else about the person is here: no name, address, passkey identifier or user handle.

@@ -1,20 +1,20 @@
 openapi: 3.1.0
 info:
   title: OVC Demonstrator Trust Registry
-  version: 0.18.8
+  version: 0.18.10
   summary: The signed list of who takes part, what each may do and which keys are theirs.
   description: |
-    Draft 0.18.8, 30 December 2026, for the MWC 2027 demonstrator. Draft 0.18.8 takes out the note that the VCE-O and VCE-T proposals use another name for the Call-Signing CA, and changes no rule. Draft 0.18.7 says that the name of a practice company is chosen for it, so its identifier alone tells it from others, and changes no rule. Draft 0.18.6 names each address with its version, and changes no rule. Draft 0.18.5 states the limits on the answer to `trustRegistryChanged`, and changes no message. Draft 0.18.4 says that a practice company can also be a vetter, and changes no rule. Draft 0.18.3 says that a practice company can also be a number lookup service, and changes no rule. Draft 0.18.2 says that a practice company can have more roles, and changes no rule. Draft 0.18.1 says how to recognise a practice company, and changes no rule. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
+    Draft 0.18.10, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.18.10 says vetter throughout and changes no message. The role of a vetter is still `va`. Draft 0.18.9 says how to recognise a fixture, and changes no rule. Draft 0.18.8 takes out the note that the VCE-O and VCE-T proposals use another name for the Call-Signing CA, and changes no rule. Draft 0.18.7 says that the name of a practice company is chosen for it, so its identifier alone tells it from others, and changes no rule. Draft 0.18.6 names each address with its version, and changes no rule. Draft 0.18.5 states the limits on the answer to `trustRegistryChanged`, and changes no message. Draft 0.18.4 says that a practice company can also be a vetter, and changes no rule. Draft 0.18.3 says that a practice company can also be a number lookup service, and changes no rule. Draft 0.18.2 says that a practice company can have more roles, and changes no rule. Draft 0.18.1 says how to recognise a practice company, and changes no rule. Draft 0.18 gets the list ready for versions. It is a new form of the list, at an address of its own. The list of draft 0.17 stays
     beside it, unchanged, and is defined in `earlier/trust-registry-0.17.yaml`. In the new form an entry says which versions a party serves, a reader leaves out what it does not know
     unless it is marked, and the role `wallet-provider` is called `call-signing-ca`. Draft 0.17.1 calls the party that issues call-signing certificates the Call-Signing CA, and changes no rule. Draft 0.17 lets a VCE-O be its own Call-Signing CA if VCE-Ts fetch the vets. A VCE-T built to an earlier draft refuses such a certificate. The form of the list does not change. Draft 0.16.1 changes no rule: it no longer names files that are not published. Draft 0.16 has a reader skip an entry that it cannot use, and no longer refuse the whole list for it. The form of the list does not change. Draft 0.15 adds the role and job `number-lookup`, and an operator's entry no longer says which numbers it serves. That changes
     the form of the signed list, so a reader of draft 0.14 refuses a list of draft 0.15, and the other way round. Draft 0.14 lets a company join with a form as well as a file, and adds the role `joining-service` for the service with that form. A reader that checks roles against an earlier draft refuses a list with that role. Draft 0.13 puts the CA and the key that signs this list under one root. The list carries its
     signer's certificate, and what it says about the parties does not change form. Draft 0.12 tells each party when there is a new list (`trustRegistryChanged`) and answers 304 to a reader
     that already holds the current one. The form of the signed list does not change. Draft 0.11 has a VCE-O accredited for the country of the company, not of the
     number, and each VCE-T say whether it accepts VCE-Os from elsewhere (`foreignVceOs`). That changes the form of the signed list. Draft 0.10 drops the role `range-holder`, and an OSP needs no signing key,
-    because neither signs anything now. A list that still has a range holder is refused. Draft 0.9.3 requires a signing key of the account service, which now signs approvals. Draft 0.9.2 says that an identity VA accepts a listed certificate as well as a token. Draft 0.9.1 says that an Onboarding Agent can have a webhook address. Draft 0.9 defines the file with which a company joins (`JoiningFile`).
+    because neither signs anything now. A list that still has a range holder is refused. Draft 0.9.3 requires a signing key of the account service, which now signs approvals. Draft 0.9.2 says that an identity vetter accepts a listed certificate as well as a token. Draft 0.9.1 says that an Onboarding Agent can have a webhook address. Draft 0.9 defines the file with which a company joins (`JoiningFile`).
     The form of the signed list does not change. Draft 0.8 says which numbers each terminating network serves and which VCE-Ts
     it uses (`network`). That changes the form of the signed list, so a reader of draft 0.7 refuses a list of draft 0.8. Draft 0.7 adds German and Dutch numbers. Draft 0.6 added a search (`findParties`). Draft 0.5 gave every party a name and accredits Onboarding
-    Agents, OSPs and VCE-Os as well as VAs, each with an end date. The registry stands in for the GSMA-rooted Trust Registry that
+    Agents, OSPs and VCE-Os as well as vetters, each with an end date. The registry stands in for the GSMA-rooted Trust Registry that
     the VCE-O and VCE-T API proposals assume. Rich Connexions signs it for the demonstrator only: a company that runs
     a service should not also decide who is trusted.
 
@@ -123,6 +123,11 @@ info:
     - Its addresses can change several times a day, so take them from the list each time.
     - If a practice business approves your company, you get the approval as from any business. You may use it for a test or ignore it.
 
+    **Fixtures.** Some entries are invented companies that Rich Connexions plays, so that there is somebody to work with in every role.
+    - The host in the identifier begins with `fixture-` and a number, and no other party has such an identifier. Go by that and not by the name, which Rich Connexions chooses and can change.
+    - A fixture answers by itself. Its accreditations are in force until their last day, and its requests, Vets and answers count like anybody's.
+    - Rich Connexions can turn a fixture off, and it is then not on the list. It can also give one another role, with new keys. So take its roles, keys and addresses from the list each time.
+
     **Accreditation.** Each one names a job, a country, its last day and the Jurisdictional Policy Administrator that granted it.
     The administrator's name is a statement by Rich Connexions, which signs the list. It carries no signature of its own, so the
     demonstrator does not prove that an administrator granted anything. Parties that nobody chooses have no accreditation.
@@ -132,7 +137,7 @@ info:
     | `number`, `osp`, `number-lookup` | that of the number: +44 is GB, +353 is IE, +49 is DE, +31 is NL |
     | `identity`, `name`, `logo`, `onboarding-agent`, `vce-o` | that of the company |
 
-    So a UK company's German number needs a number VA and an OSP accredited in Germany. The VCE-O that signs its calls needs nothing there. Jersey, Guernsey and the Isle of Man share
+    So a UK company's German number needs a number vetter and an OSP accredited in Germany. The VCE-O that signs its calls needs nothing there. Jersey, Guernsey and the Isle of Man share
     +44 and count as GB.
 
     **A VCE-O from another country.** A Jurisdictional Policy Administrator accredits VCE-Os to serve the companies registered in its own country, and has to see that
@@ -146,8 +151,8 @@ info:
     two letters after `EUID:` in its identifier.
 
     **When an accreditation ends.** It ends with its last day, in UTC, without a new list. Withdrawing it earlier needs a new list.
-    - A VA can file nothing new. Vets already filed stand until their own end dates. Ending them would strip the name from every
-      business that VA ever checked.
+    - A vetter can file nothing new. Vets already filed stand until their own end dates. Ending them would strip the name from every
+      business that vetter ever checked.
     - An OSP, Onboarding Agent or VCE-O stops at once, because it acts on every call or request.
 
     **How a call-signing certificate's issuer is checked.** The Call-Signing CA checks the vets of a business and issues the certificate that its calls are signed with. Its role in this list has the
@@ -171,14 +176,14 @@ info:
     cannot show that two entries belong to one group, so whoever enters them has to see to it. The demonstrator's CA and VCE-Os are the exception: Rich Connexions runs them all and lists them
     apart, so that they show how independent companies work together.
 
-    **Finding a party and connecting to it.** A party that needs, say, a number VA accredited in Germany asks
+    **Finding a party and connecting to it.** A party that needs, say, a number vetter accredited in Germany asks
     `GET /v0.21/parties?subject=number&jurisdiction=DE` and connects to the party in an entry it gets back. The entry does not
     name the definition that the party serves. The party's role or job does:
 
     | Role or job | The party serves | Also needs |
     |---|---|---|
     | `va` for `number` | `number-vet-request.yaml` | |
-    | `va` for `identity`, `name` or `logo` | `vet-request.yaml` | nothing, or an access token if the VA insists on one |
+    | `va` for `identity`, `name` or `logo` | `vet-request.yaml` | nothing, or an access token if the vetter insists on one |
     | `vce-o` | `proposals/vce-o.yaml` | |
     | `vce-t` | `proposals/vce-t.yaml` | |
     | `number-lookup` | `number-lookup.yaml` | |
@@ -187,7 +192,7 @@ info:
     | `account-service`, `evidence-store` | their own operations in `account-and-evidence-store.yaml` | |
     | `management-page`, `joining-service` | not published, because they serve the demonstrator alone | |
 
-    An OSP or Onboarding Agent serves no API, only webhooks. Any party with a certificate may have a webhook address, and is then sent `trustRegistryChanged` there. The registry finds a party and does not issue tokens. A VA that vets both
+    An OSP or Onboarding Agent serves no API, only webhooks. Any party with a certificate may have a webhook address, and is then sent `trustRegistryChanged` there. The registry finds a party and does not issue tokens. A vetter that vets both
     identities and numbers can serve both under one root, because their paths differ. No example party does both.
 
     **The address to call.** `endpoints.api` and `endpoints.webhooks` are roots, and `versions` says which versions the party serves there and takes messages in. The address is the root, the version and the path of the operation:
@@ -195,7 +200,7 @@ info:
     | To call | Address |
     |---|---|
     | `requestCall` at a VCE-O with the root `https://vceo.example` | `https://vceo.example/v0.21/calls` |
-    | `createBrand` at an identity VA with the root `https://vetter.example` | `https://vetter.example/v0.21/rcsva/v1/brands`, because NG.131 ends every address in `/rcsva/v1` |
+    | `createBrand` at an identity vetter with the root `https://vetter.example` | `https://vetter.example/v0.21/rcsva/v1/brands`, because NG.131 ends every address in `/rcsva/v1` |
     | `stateChanged` at a VCE-O with webhooks at `https://vceo.example/webhooks` | `https://vceo.example/webhooks/v0.21/stateChanged` |
 
     - Use the newest version that both sides know. If they share none, do not call.
@@ -234,7 +239,7 @@ info:
     - A list in a newer form reaches a reader that was built to an older one. The parties whose entries it cannot use are gone for it at once. So a change of form is still announced to
       every company on the list before the first such list is signed.
     - After `exp` the list identifies nobody. A list lasts 90 days at most.
-    - Removing a party or a VA's accreditation stops new requests and new Vets. It does not end Vets already stored:
+    - Removing a party or a vetter's accreditation stops new requests and new Vets. It does not end Vets already stored:
       those need a revocation or a notice. The evidence store keeps the keys that signed them.
 
     The real list names companies and is not kept in this repository.
@@ -466,12 +471,12 @@ components:
           minProperties: 1
           description: Where to reach the party. No trailing slash. Its server certificate is checked in the ordinary way, against public authorities
           properties:
-            api: {$ref: '#/components/schemas/Address', description: 'Root of the API it serves in the OVC interfaces, or its whole address in an entry without `versions`. An Onboarding Agent finds a number VA here'}
+            api: {$ref: '#/components/schemas/Address', description: 'Root of the API it serves in the OVC interfaces, or its whole address in an entry without `versions`. An Onboarding Agent finds a number vetter here'}
             webhooks: {$ref: '#/components/schemas/Address', description: 'Root for webhooks. The version and the name of the webhook are added, for example `/v0.21/stateChanged`, or the name alone in an entry without `versions`. An OSP without one is not told the identifier of its approval and has to be given it by hand. An Onboarding Agent without one has to ask how a vet is going. Any party without one learns of a new list only by asking'}
             oidcIssuer:
               $ref: '#/components/schemas/Address'
               description: |
-                For a VA that checks controlling parties. OpenID Connect discovery starts here, and the ID token's `iss` must
+                For a vetter that checks controlling parties. OpenID Connect discovery starts here, and the ID token's `iss` must
                 equal it. The client identifier is the account service's own `id`
         signingKeys:
           type: array
@@ -495,7 +500,7 @@ components:
             additionalProperties: false
             required: [subject, jurisdiction, until, grantedBy]
             properties:
-              subject: {type: string, enum: [identity, number, name, logo, onboarding-agent, osp, vce-o, number-lookup], description: 'The job. The first four are what a VA may vet'}
+              subject: {type: string, enum: [identity, number, name, logo, onboarding-agent, osp, vce-o, number-lookup], description: 'The job. The first four are what a vetter may vet'}
               jurisdiction: {type: string, pattern: '^[A-Z]{2}$', description: ISO 3166-1 alpha-2}
               until: {type: string, format: date, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: 'The last day on which it counts, in UTC'}
               grantedBy: {type: string, minLength: 1, maxLength: 64, description: The Jurisdictional Policy Administrator for that country}
