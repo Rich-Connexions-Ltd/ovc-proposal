@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: OVC AP Account and Evidence Store API
-  version: 0.23.1
+  version: 0.24.0
   summary: The way in to the evidence store. Puts each business in control of its own account, and stores its Vets.
   description: |
-    Draft 0.23.1, 31 December 2026, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.24, 1 January 2027, for the MWC 2027 demonstrator. Rich Connexions runs all three services.
+    Draft 0.24 takes a check in which no OSP is proposed: `osp` in `ovc_proposed` is optional.
     Draft 0.23.1 says vetter throughout and changes no message. The names that software reads, such as the field `va`, stay.
     Draft 0.23 lets an AP approve an OSP only for numbers and names that are vetted (`authorise`). No message changes its form.
     Draft 0.22.3 takes out the note on the earlier name of the Call-Signing CA, which the VCE-O proposal no longer uses. No message changes.
@@ -1260,10 +1261,10 @@ components:
           type: object
           description: From the agent's submission. Shown to the controlling party to approve. None takes effect by itself.
           additionalProperties: false
-          required: [onboardingAgent, osp]
+          required: [onboardingAgent]
           properties:
             onboardingAgent: {$ref: '#/components/schemas/PartyId'}
-            osp: {$ref: '#/components/schemas/PartyId'}
+            osp: {$ref: '#/components/schemas/PartyId', description: 'Left out if the agent proposed none. The vetter never puts the agent here for it'}
     WriteGrant:
       type: object
       description: |

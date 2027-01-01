@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: OVC distributed trust – VCE-O API (proposal)
-  version: 0.7.6
+  version: 0.8.0
   summary: Endpoints hosted by a VCE-O. A proposal by Rich Connexions to the OVC consortium.
   description: |
     Endpoints hosted by a Verifiable Communications Enabler – Origination (VCE-O).
-    Draft of 30 Dec 2026. A proposal for discussion; not a scheme standard.
+    Draft of 1 Jan 2027. A proposal for discussion; not a scheme standard. Draft 0.8 adds the outcome plain_no_network, which plain_no_evidence covered before.
 
     Callers and the authority each brings:
     - Identity Vetter / RTU Vetter – accreditation in the Trust Registry for the jurisdiction vetted, plus the AP's mandate (tag Vetting).
@@ -225,7 +225,7 @@ paths:
       description: |
         The VCE-O checks that the delegation covers this OSP, number, brand and reason, that the certificate permits the number and the name, and that nothing is revoked, then signs the call's OVC PASSporT under the AP's call-signing certificate, with a currency statement over the current evidence digest and the PASSporT digest.
         It resolves the called number to its network, reads from the Trust Registry the VCE-Ts the network lists and its delivery profile, chooses one (the AP's sticky binding decides where the network requires one), and announces the PASSporT to it (VCE-T API, POST /v0.21/call-requests) before replying.
-        A network need not list its VCE-Ts. Where it lists none, a VCE-O can still announce calls to the network's VCE-T if the same party operates both, or if the two have their own arrangement; for any other VCE-O the outcome is plain_no_evidence.
+        A network need not list its VCE-Ts. Where it lists none, a VCE-O can still announce calls to the network's VCE-T if the same party operates both, or if the two have their own arrangement; for any other VCE-O the outcome is plain_no_network. So it is when the VCE-O finds no network for the called number.
         It then returns the PASSporT at once, unless the VCE-T's capability entry says it returns header material or a route directive; then it waits for the VCE-T within post-dial delay and adds them to the response.
         The OSP places the call with the PASSporT unchanged in the STIR Identity header, inserts any other header material unchanged and follows any route directive. A route with strength required means the call is branded only if it passes through that gateway. When the outcome is plain, the call still goes ahead.
       operationId: requestCall
@@ -601,7 +601,7 @@ components:
 
     Outcome:
       type: string
-      enum: [announced, branded, plain_refresh_pending, plain_approval_pending, plain_refused, plain_timeout, plain_no_evidence, plain_unbound]
+      enum: [announced, branded, plain_refresh_pending, plain_approval_pending, plain_refused, plain_timeout, plain_no_network, plain_no_evidence, plain_unbound]
       description: |
         announced – the PASSporT was announced to the VCE-T and returned without waiting; the final outcome arrives in the call report.
         branded – the VCE-T answered and supplied header material.
@@ -609,8 +609,10 @@ components:
         plain_refresh_pending – the VCE-T held no copy and could not fetch one in time. A VCE-T holding a stale copy verifies against it and refreshes afterwards.
         plain_approval_pending – the terminating network has the brand registered but its approval is outstanding; the VCE-O tells the AP through the callback.
         plain_timeout – the VCE-T did not answer within the budget.
-        plain_no_evidence – no valid evidence (revoked, expired) or the network lists no VCE-T and this VCE-O neither shares an operator nor has its own arrangement with the network's VCE-T.
+        plain_no_network – the PASSporT was announced to nobody: the VCE-O found no network for the called number, or the network has no VCE-T that this VCE-O can use. It lists none, and this VCE-O neither shares an operator nor has its own arrangement with the network's VCE-T, or those it lists would refuse this VCE-O. It says nothing about the AP's evidence.
+        plain_no_evidence – no valid evidence (revoked, expired).
         plain_unbound – a backup VCE-O with no sticky binding for this network.
+        More values may be added. Whatever follows plain_, the call goes ahead without the name.
 
     CallResponse:
       type: object

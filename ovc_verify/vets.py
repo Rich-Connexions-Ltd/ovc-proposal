@@ -1,7 +1,9 @@
 """Chapter 9. Who checked the company, the number and the name?
 
-If a Call-Signing CA of its own issued the certificate, you need none of this to show a name: it saw the vets first. But a
-VCE-T answers to its network for the names that it lets through, so for any call it can ask the VCE-O for the vets behind it.
+If a Call-Signing CA of its own issued the certificate, you need none of this to show a name. The name then does not rest on
+the word of the VCE-O alone. Rich Connexions' CA goes by the account service's list of the vets, and does not read them or
+check who signed them. A VCE-T answers to its network for the names that it lets through, so for any call it can ask the
+VCE-O for the vets behind it, and check them here.
 
 If the VCE-O issued the certificate itself, you need this for every call. `check_announcement` then asks you for the vets.
 

@@ -1,0 +1,24 @@
+{
+  "BrandInfo": {
+    "BrandName": "Example Trading",
+    "Website": "https://example.com",
+    "CountryOfIncorp": "GB",
+    "RegNumber": "01234567",
+    "RegNumberType": "CompaniesHouse"
+  },
+  "BrandAddress": {
+    "StreetAddress1": "1 Example Street",
+    "City": "London",
+    "PostalCode": "EC1A 1AA",
+    "Country": "GB"
+  },
+  "MainBusinessTN": "+442079460101",
+  "OVC": {
+    "SubmissionId": "5d0e7c94-2a6b-4f13-b8d7-1c9e4a3f6b25",
+    "ControllingParty": {
+      "FirstName": "Alex",
+      "LastName": "Example",
+      "EmailAddress": "alex@example.com"
+    }
+  }
+}

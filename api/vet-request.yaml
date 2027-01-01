@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: OVC Vet Request – profile of GSMA NG.131
-  version: 0.12.0
+  version: 0.13.0
   summary: An Onboarding Agent submits a business to a vetter, using NG.131 with seven additions.
   description: |
-    Draft 0.12, 31 December 2026, for the MWC 2027 demonstrator. Draft 0.12 lets the vetter say why an element failed or waits for the agent (`Reasons`), which an agent may ignore. Draft 0.11.2 says vetter throughout and changes no message. Draft 0.11.1 says which limits on the answer to a webhook suffice, and changes no message. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the vetter and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
+    Draft 0.13, 1 January 2027, for the MWC 2027 demonstrator. Draft 0.13 lets the agent propose no OSP yet: a submission without `ProposedOsp` proposes none, and no longer the agent itself. The vetter no longer compares the OSP with `MainBusinessTN`. Draft 0.12 lets the vetter say why an element failed or waits for the agent (`Reasons`), which an agent may ignore. Draft 0.11.2 says vetter throughout and changes no message. Draft 0.11.1 says which limits on the answer to a webhook suffice, and changes no message. Draft 0.11 puts a version in the address, before NG.131's own `/rcsva/v1`. A receiver leaves out a member that it does not know in an answer or a webhook: it does not act on it, keep it or log it. So a member can be added without a new version (`versions.yaml`). Draft 0.10.3 changes the wording of one sentence and no rule. Draft 0.10.2 says when the agent sets its address for messages. Draft 0.10 lets the agent repeat a submission safely. Draft 0.9 lets the agent use its listed certificate in place of an access token. Draft 0.8 has the vetter and the agent tell each other how a vet is going. Draft 0.7 lets the agent correct the controlling party. Draft 0.6 accepts German and Dutch numbers. Draft 0.5 lets the agent propose an OSP and accepts Irish
     numbers. Draft 0.4 replaced the director with a controlling party, whom the
     vetter contacts and checks itself before the business has an account.
     Hosted by the vetter, in the place of NG.131's Verification Authority (VA). Called by the Onboarding Agent, which is the NG.131 Partner.
@@ -18,8 +18,9 @@ info:
     2. The numbers the business has the right to use, only where this vetter also vets numbers. `MainBusinessTN` is
        only its main telephone number and is not vetted. In the demonstrator a separate vetter vets the number, on a
        separate request (`number-vet-request.yaml`), and `Numbers` is left out here.
-    3. The OSP the agent proposes (`ProposedOsp`). The vetter passes it on as `osp` in `ovc_proposed`, and the controlling party
-       approves or refuses it.
+    3. The OSP the agent proposes (`ProposedOsp`), if the business has chosen one already. The vetter passes it on as `osp` in `ovc_proposed`, and the
+       controlling party approves or refuses it. If the agent names none, the vetter leaves `osp` out. The agent can propose one to the account service
+       later (`proposeAuthorisation` in `account-and-evidence-store.yaml`), and does not send it to the vetter.
     4. Information requests from the vetter. We found no way in NG.131 for the vetter to ask for more.
     5. When the vetter expects a result (`ExpectedAt`).
     6. A message from the agent about its own submission (`brandUpdate`). NG.131 has nothing in that direction.
@@ -366,8 +367,10 @@ components:
               type: string
               pattern: '^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*$'
               description: |
-                The OSP's identifier in the trust registry. Left out, the agent proposes itself. The vetter refuses the submission with 400 if the
-                OSP is not accredited in the country of `MainBusinessTN`, or the agent in the company's
+                The OSP's identifier in the trust registry. Left out, the agent proposes none yet. An agent that is also the OSP names itself. The vetter
+                refuses the submission with 400 if the party named here is not accredited as an OSP now in any country. It does not compare the OSP with
+                `MainBusinessTN`, which need not be a number that the business calls from. The account service compares it with the numbers of its approval.
+                Whatever stands here, the vetter refuses with 400 an agent that is not accredited in the company's country
             Numbers:
               type: array
               minItems: 1

@@ -1,8 +1,9 @@
 """Chapter 4. Which numbers and names may this key sign calls for?
 
 The VCE-O signs each call with a key that it holds for the AP, the company that is calling. A Call-Signing CA certified
-that key, after it had looked at the vets. So the certificate is where the vetting reaches the call: it lists the numbers
-that may be called from and the names that may be shown, and nothing else may be signed with it. It lasts a day at most.
+that key, after it had looked up which vets the AP has. So the certificate is where the vetting reaches the call: it lists
+the numbers that may be called from and the names that may be shown, and nothing else may be signed with it. It lasts a day
+at most.
 
 The certificate comes with every call, together with that of its issuer. `read_call_certificate` checks them in five steps:
 
